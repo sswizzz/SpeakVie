@@ -10,6 +10,9 @@ mod ui;
 use app::VieVoiceApp;
 
 fn main() -> eframe::Result<()> {
+    let root = sidecar::client::find_project_root();
+    sidecar::client::ensure_portable_runtime_ready(&root);
+
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("VieVoice Studio — TTS Tiếng Việt & Voice Cloning Offline")

@@ -39,7 +39,9 @@ def configure_offline_cache() -> bool:
 
 def configure_espeak() -> str | None:
     """Locate libespeak-ng.dll on Windows and configure phonemizer / env vars."""
+    project_root = Path(__file__).resolve().parent.parent
     candidates = [
+        project_root / "runtime" / "espeak-ng" / "libespeak-ng.dll",
         Path(r"C:\Program Files\eSpeak NG\libespeak-ng.dll"),
         Path(r"C:\Program Files (x86)\eSpeak NG\libespeak-ng.dll"),
     ]
@@ -66,6 +68,9 @@ def configure_espeak() -> str | None:
     dll_dir = str(found_dll.parent)
 
     os.environ["PHONEMIZER_ESPEAK_LIBRARY"] = dll_str
+    espeak_data = found_dll.parent / "espeak-ng-data"
+    if espeak_data.is_dir():
+        os.environ["ESPEAK_DATA_PATH"] = str(espeak_data)
     current_path = os.environ.get("PATH", "")
     if dll_dir.lower() not in current_path.lower():
         os.environ["PATH"] = f"{dll_dir};{current_path}"

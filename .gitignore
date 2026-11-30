@@ -1,6 +1,8 @@
 .venv/
 target/
 bin/
+dist/
+runtime/
 data/outputs/
 data/previews/
 data/worker.log

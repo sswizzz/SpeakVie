@@ -1,6 +1,6 @@
 [package]
 name = "vievoice-studio"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 description = "VieVoice Studio — Offline Vietnamese Text-to-Speech & Voice Cloning Desktop App"
 

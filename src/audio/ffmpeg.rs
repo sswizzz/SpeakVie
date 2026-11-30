@@ -1,9 +1,11 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
+
+use crate::sidecar::client::find_project_root;
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -14,8 +16,20 @@ pub enum ExportFormat {
     Mp3,
 }
 
+fn resolve_ffmpeg_bin() -> PathBuf {
+    let bundled = find_project_root()
+        .join("runtime")
+        .join("ffmpeg")
+        .join("ffmpeg.exe");
+    if bundled.is_file() {
+        bundled
+    } else {
+        PathBuf::from("ffmpeg")
+    }
+}
+
 fn ffmpeg_command() -> Command {
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = Command::new(resolve_ffmpeg_bin());
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
     cmd
