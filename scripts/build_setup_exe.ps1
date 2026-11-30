@@ -51,11 +51,23 @@ if (-not (Test-Path -LiteralPath $CodecSrc -PathType Container)) {
 $ResolvedOutDir = if ([System.IO.Path]::IsPathRooted($OutDir)) { $OutDir } else { Join-Path $ProjectRoot $OutDir }
 New-Item -ItemType Directory -Force -Path $ResolvedOutDir | Out-Null
 
-$StageDir = Join-Path $ResolvedOutDir "_stage_setup"
+$StageDir = Join-Path $ResolvedOutDir "_s"
 if (Test-Path -LiteralPath $StageDir) {
     Remove-Item -Recurse -Force -LiteralPath $StageDir
 }
 New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
+
+function Resolve-LinkRealPath {
+    param([System.IO.FileInfo]$Item, [string]$BaseDir)
+    if ($Item.Target) {
+        $rawTarget = [string](@($Item.Target) | Select-Object -First 1)
+        if ($rawTarget) {
+            if ([System.IO.Path]::IsPathRooted($rawTarget)) { return $rawTarget }
+            return [System.IO.Path]::GetFullPath((Join-Path $BaseDir $rawTarget))
+        }
+    }
+    return $Item.FullName
+}
 
 Write-Host "[1/7] Dang tao moi truong Python 3.12 ONNX doc lap (khong PyTorch)..."
 & $UvExe python install 3.12 --managed-python | Out-Null
@@ -63,17 +75,25 @@ $ManagedPyExe = (& $UvExe python find 3.12 --managed-python).Trim()
 if (-not (Test-Path -LiteralPath $ManagedPyExe -PathType Leaf)) {
     throw "Khong tim thay Python 3.12 managed tai: $ManagedPyExe"
 }
-$ManagedPyDir = Split-Path -Parent $ManagedPyExe
+$PyFi = Get-Item -LiteralPath $ManagedPyExe
+$RealPyExe = Resolve-LinkRealPath -Item $PyFi -BaseDir (Split-Path -Parent $ManagedPyExe)
+$ManagedPyDir = Split-Path -Parent $RealPyExe
 
 $PyDst = Join-Path $StageDir "runtime\python"
 New-Item -ItemType Directory -Force -Path $PyDst | Out-Null
 Copy-Item -Recurse -Force -Path (Join-Path $ManagedPyDir "*") -Destination $PyDst
 
 $StagePython = Join-Path $PyDst "python.exe"
+if (-not (Test-Path -LiteralPath $StagePython -PathType Leaf)) {
+    throw "Khong tim thay python.exe sau khi sao chep tu: $ManagedPyDir"
+}
 $env:PYTHONNOUSERSITE = "1"
 
-# Ensure pip is available for optional in-app GPU upgrade
-& $StagePython -m ensurepip --upgrade 2>$null | Out-Null
+# Allow bundled runtime\python to install/upgrade packages cleanly (e.g., optional GPU CUDA upgrade)
+$ExternallyManaged = Join-Path $PyDst "Lib\EXTERNALLY-MANAGED"
+if (Test-Path -LiteralPath $ExternallyManaged -PathType Leaf) {
+    Remove-Item -Force -LiteralPath $ExternallyManaged
+}
 
 Write-Host "[2/7] Dang cai dat cac thu vien ONNX tinh gon vao runtime\python..."
 $OnnxDeps = @(
@@ -102,7 +122,7 @@ foreach ($rel in @("tcl", "include", "libs", "Lib\test", "Lib\tkinter", "Lib\idl
     }
 }
 Get-ChildItem -LiteralPath $PyDst -Directory -Recurse -Filter "__pycache__" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-Get-ChildItem -LiteralPath $PyDst -File -Recurse -Include "*.pyc","*.pyo","*.pdb" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+Get-ChildItem -LiteralPath $PyDst -File -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".pyc", ".pyo", ".pdb" } | Remove-Item -Force -ErrorAction SilentlyContinue
 
 Write-Host "[4/7] Dang dong goi ung dung, FFmpeg, worker & data mac dinh..."
 Copy-Item -Force -LiteralPath $ResolvedExe -Destination (Join-Path $StageDir "VieVoice-Studio.exe")
@@ -180,31 +200,20 @@ function Copy-HfSnapshot {
             } elseif (Test-Path -LiteralPath $srcItem -PathType Leaf) {
                 $parent = Split-Path -Parent $dstItem
                 New-Item -ItemType Directory -Force -Path $parent | Out-Null
-                # Dereference symlink targets in HF snapshots using [IO.File]::Copy via resolved full path
-                $resolvedTarget = (Get-Item -LiteralPath $srcItem).Target
-                if ($resolvedTarget) {
-                    $realPath = if ([System.IO.Path]::IsPathRooted($resolvedTarget)) { $resolvedTarget } else { [System.IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $srcItem) $resolvedTarget)) }
-                    Copy-Item -Force -LiteralPath $realPath -Destination $dstItem
-                } else {
-                    Copy-Item -Force -LiteralPath $srcItem -Destination $dstItem
-                }
+                $fi = Get-Item -LiteralPath $srcItem
+                $realPath = Resolve-LinkRealPath -Item $fi -BaseDir (Split-Path -Parent $srcItem)
+                Copy-Item -Force -LiteralPath $realPath -Destination $dstItem
             }
         }
     } else {
         Get-ChildItem -LiteralPath $SnapSrc -File | ForEach-Object {
             $dstItem = Join-Path $SnapDst $_.Name
-            $resolvedTarget = $_.Target
-            if ($resolvedTarget) {
-                $realPath = if ([System.IO.Path]::IsPathRooted($resolvedTarget)) { $resolvedTarget } else { [System.IO.Path]::GetFullPath((Join-Path $SnapSrc $resolvedTarget)) }
-                Copy-Item -Force -LiteralPath $realPath -Destination $dstItem
-            } else {
-                Copy-Item -Force -LiteralPath $_.FullName -Destination $dstItem
-            }
+            $realPath = Resolve-LinkRealPath -Item $_ -BaseDir $SnapSrc
+            Copy-Item -Force -LiteralPath $realPath -Destination $dstItem
         }
     }
 }
 
-# Handle symlink dereferencing cleanly inside onnx_update subfolder as well
 $TurboDst = Join-Path $ModelsHubDst "models--pnnbao-ump--VieNeu-TTS-v3-Turbo"
 $TurboSha = (Get-Content -LiteralPath (Join-Path $TurboSrc "refs\main") -Raw).Trim()
 $TurboSnapSrc = Join-Path $TurboSrc "snapshots\$TurboSha"
@@ -213,17 +222,15 @@ New-Item -ItemType Directory -Force -Path (Join-Path $TurboDst "refs"), (Join-Pa
 [System.IO.File]::WriteAllText((Join-Path $TurboDst "refs\main"), $TurboSha, (New-Object System.Text.UTF8Encoding($false)))
 
 foreach ($rel in @("config.json", "denoiser.onnx", "speaker_encoder.onnx")) {
-    $srcItem = Get-Item -LiteralPath (Join-Path $TurboSnapSrc $rel)
-    $realPath = if ($srcItem.Target) {
-        if ([System.IO.Path]::IsPathRooted($srcItem.Target)) { $srcItem.Target } else { [System.IO.Path]::GetFullPath((Join-Path $TurboSnapSrc $srcItem.Target)) }
-    } else { $srcItem.FullName }
+    $fi = Get-Item -LiteralPath (Join-Path $TurboSnapSrc $rel)
+    $realPath = Resolve-LinkRealPath -Item $fi -BaseDir $TurboSnapSrc
     Copy-Item -Force -LiteralPath $realPath -Destination (Join-Path $TurboSnapDst $rel)
 }
-Get-ChildItem -LiteralPath (Join-Path $TurboSnapSrc "onnx_update") -File | ForEach-Object {
-    $realPath = if ($_.Target) {
-        if ([System.IO.Path]::IsPathRooted($_.Target)) { $_.Target } else { [System.IO.Path]::GetFullPath((Join-Path (Join-Path $TurboSnapSrc "onnx_update") $_.Target)) }
-    } else { $_.FullName }
-    Copy-Item -Force -LiteralPath $realPath -Destination (Join-Path (Join-Path $TurboSnapDst "onnx_update") $_.Name)
+$OnnxUpdateSrc = Join-Path $TurboSnapSrc "onnx_update"
+$OnnxUpdateDst = Join-Path $TurboSnapDst "onnx_update"
+Get-ChildItem -LiteralPath $OnnxUpdateSrc -File | ForEach-Object {
+    $realPath = Resolve-LinkRealPath -Item $_ -BaseDir $OnnxUpdateSrc
+    Copy-Item -Force -LiteralPath $realPath -Destination (Join-Path $OnnxUpdateDst $_.Name)
 }
 
 $CodecDst = Join-Path $ModelsHubDst "models--OpenMOSS-Team--MOSS-Audio-Tokenizer-Nano-ONNX"
@@ -255,6 +262,10 @@ wav, sr = eng.synthesize_chunk('Xin chào, đây là kiểm thử bản cài đ�
 assert sr == 48000 and wav.size > 10000, (sr, wav.size)
 print(f'SMOKE OK: backend={eng.active_backend}, voices={len(voices)}, samples={wav.size}, sr={sr}')
 "@
+    & $StagePython -m pip --version
+    if ($LASTEXITCODE -ne 0) {
+        throw "Khong tim thay pip trong runtime\python!"
+    }
     & $StagePython -c $SmokeScript
     if ($LASTEXITCODE -ne 0) {
         throw "Smoke test offline khong PyTorch that bai!"
