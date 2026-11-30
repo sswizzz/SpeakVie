@@ -1,0 +1,16 @@
+[project]
+name = "vievoice-studio"
+version = "0.1.0"
+description = "Offline Vietnamese Text-to-Speech & Voice Cloning AI Sidecar"
+requires-python = ">=3.12"
+dependencies = [
+    "vieneu",
+    "edge-tts",
+    "numpy",
+    "soundfile",
+    "pytest",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

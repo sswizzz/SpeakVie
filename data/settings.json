@@ -1,0 +1,20 @@
+{
+  "device_mode": "auto",
+  "speed": 1.0,
+  "pitch_semitones": 0.0,
+  "sentence_pause_ms": 250,
+  "paragraph_pause_ms": 550,
+  "last_voice_mode": "preset",
+  "last_preset_voice": "Adam bựa",
+  "last_cloned_voice_id": null,
+  "ui": {
+    "theme": "obsidian",
+    "accent": "mono",
+    "editor_font_size": 15.0,
+    "density": "standard",
+    "corner_radius": 6,
+    "sidebar_left": false,
+    "sidebar_width": 360.0,
+    "max_auto_speed": 1.5
+  }
+}

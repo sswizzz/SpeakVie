@@ -1,0 +1,9 @@
+.venv/
+target/
+bin/
+data/outputs/
+data/previews/
+data/worker.log
+__pycache__/
+*.pyc
+.pytest_cache/

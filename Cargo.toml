@@ -1,0 +1,16 @@
+[package]
+name = "vievoice-studio"
+version = "0.1.0"
+edition = "2021"
+description = "VieVoice Studio — Offline Vietnamese Text-to-Speech & Voice Cloning Desktop App"
+
+[dependencies]
+eframe = "0.31"
+egui = "0.31"
+rodio = "0.20"
+cpal = "0.15"
+hound = "3.5"
+rfd = "0.15"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+chrono = "0.4"
