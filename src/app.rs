@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
 use chrono::Local;
@@ -37,6 +38,9 @@ pub struct VieVoiceApp {
 
     // AI Engine state
     is_ready: bool,
+    has_torch_cuda: bool,
+    confirm_install_gpu: bool,
+    gpu_install_rx: Option<Receiver<Result<(), String>>>,
     status_text: String,
     active_device: String,
     gpu_name: Option<String>,
@@ -118,6 +122,9 @@ impl VieVoiceApp {
             has_ffmpeg,
             has_rubberband,
             is_ready: false,
+            has_torch_cuda: false,
+            confirm_install_gpu: false,
+            gpu_install_rx: None,
             status_text: "Đang nạp AI...".into(),
             active_device: "auto".into(),
             gpu_name: None,
@@ -209,12 +216,14 @@ impl VieVoiceApp {
                 SidecarEvent::Ready {
                     device,
                     backend: _,
+                    torch_cuda,
                     gpu_name,
                     vram_mb,
                     preset_voices,
                     ..
                 } => {
                     self.is_ready = true;
+                    self.has_torch_cuda = torch_cuda;
                     self.active_device = device.clone();
                     self.gpu_name = gpu_name;
                     self.vram_mb = vram_mb;
@@ -833,6 +842,41 @@ impl eframe::App for VieVoiceApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_sidecar_events();
 
+        if let Some(rx) = &self.gpu_install_rx {
+            if let Ok(res) = rx.try_recv() {
+                self.gpu_install_rx = None;
+                match res {
+                    Ok(()) => {
+                        self.settings.device_mode = "cuda".into();
+                        self.storage.save_settings(&self.settings);
+                        self.status_text = "Đang nạp GPU...".into();
+                        match SidecarClient::spawn(Some(ctx.clone()), &self.storage.data_dir) {
+                            Ok(client) => {
+                                let _ = client.send(&SidecarCommand::Init {
+                                    device: "cuda".into(),
+                                });
+                                self.sidecar = Some(client);
+                                self.notify("Đã cài hỗ trợ GPU CUDA, đang nạp lại AI...", false);
+                            }
+                            Err(err) => self.notify(err, true),
+                        }
+                    }
+                    Err(err) => {
+                        self.status_text = "Đang nạp AI...".into();
+                        if let Ok(client) =
+                            SidecarClient::spawn(Some(ctx.clone()), &self.storage.data_dir)
+                        {
+                            let _ = client.send(&SidecarCommand::Init {
+                                device: "cpu".into(),
+                            });
+                            self.sidecar = Some(client);
+                        }
+                        self.notify(err, true);
+                    }
+                }
+            }
+        }
+
         // Auto-dismiss non-error toast after 4 seconds
         if let Some((_, is_err, created)) = &self.banner_message {
             if !is_err && created.elapsed() >= Duration::from_secs(4) {
@@ -850,9 +894,15 @@ impl eframe::App for VieVoiceApp {
             || self.is_synthesizing
             || self.previewing_voice_id.is_some()
             || self.busy_voice_op.is_some()
+            || self.gpu_install_rx.is_some()
         {
             ctx.request_repaint_after(Duration::from_millis(50));
         }
+
+        let can_install_gpu = find_project_root()
+            .join("runtime")
+            .join("install_gpu.bat")
+            .is_file();
 
         // Render Settings modal when open
         let settings_act = render_settings_window(
@@ -861,6 +911,11 @@ impl eframe::App for VieVoiceApp {
             &mut self.settings.ui,
             &self.settings.device_mode,
             self.is_synthesizing || self.busy_voice_op.is_some(),
+            self.has_torch_cuda,
+            can_install_gpu,
+            self.gpu_install_rx.is_some(),
+            &mut self.confirm_install_gpu,
+            self.gpu_name.as_deref(),
             &self.palette,
         );
         if settings_act.reset_ui {
@@ -878,6 +933,33 @@ impl eframe::App for VieVoiceApp {
                 self.status_text = "Đang chuyển...".into();
                 let _ = client.send(&SidecarCommand::SwitchDevice { device: new_dev });
             }
+        }
+        if settings_act.install_gpu_requested && self.gpu_install_rx.is_none() {
+            if let Some(client) = self.sidecar.take() {
+                client.shutdown();
+            }
+            self.is_ready = false;
+            self.status_text = "Đang cài GPU...".into();
+            let (tx, rx) = mpsc::channel();
+            self.gpu_install_rx = Some(rx);
+            let root = find_project_root();
+            let ctx_clone = ctx.clone();
+            std::thread::spawn(move || {
+                let outcome = match Command::new("cmd.exe")
+                    .args(["/C", "runtime\\install_gpu.bat"])
+                    .current_dir(&root)
+                    .status()
+                {
+                    Ok(st) if st.success() => Ok(()),
+                    Ok(st) => Err(format!(
+                        "Cài hỗ trợ GPU thất bại (mã lỗi: {:?}).",
+                        st.code()
+                    )),
+                    Err(err) => Err(format!("Không thể chạy script cài GPU: {err}")),
+                };
+                let _ = tx.send(outcome);
+                ctx_clone.request_repaint();
+            });
         }
 
         // Minimal Header Bar

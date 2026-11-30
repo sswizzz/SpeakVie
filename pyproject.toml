@@ -4,10 +4,17 @@ version = "0.1.0"
 description = "Offline Vietnamese Text-to-Speech & Voice Cloning AI Sidecar"
 requires-python = ">=3.12"
 dependencies = [
-    "vieneu",
+    "vieneu>=3.8.5",
+    "onnxruntime>=1.20.0",
+    "sea-g2p>=0.9.1",
     "edge-tts",
     "numpy",
     "soundfile",
+    "soxr",
+    "kaldi-native-fbank>=1.20",
+    "tokenizers>=0.20",
+    "huggingface-hub",
+    "PyYAML",
     "pytest",
 ]
 

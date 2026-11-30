@@ -3,6 +3,7 @@ target/
 bin/
 dist/
 runtime/
+models/
 data/outputs/
 data/previews/
 data/worker.log

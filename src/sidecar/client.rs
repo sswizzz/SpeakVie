@@ -43,6 +43,10 @@ pub fn find_project_root() -> PathBuf {
 }
 
 fn find_python_executable(root: &Path) -> PathBuf {
+    let bundled_py = root.join("runtime").join("python").join("python.exe");
+    if bundled_py.is_file() {
+        return bundled_py;
+    }
     let venv_py = root.join(".venv").join("Scripts").join("python.exe");
     if venv_py.is_file() {
         return venv_py;
@@ -54,26 +58,9 @@ fn find_python_executable(root: &Path) -> PathBuf {
     PathBuf::from("python")
 }
 
-pub fn ensure_portable_runtime_ready(root: &Path) {
-    let venv_py = root.join(".venv").join("Scripts").join("python.exe");
-    if venv_py.is_file() {
-        return;
-    }
-    let setup_bat = root.join("runtime").join("setup_env.bat");
-    if !setup_bat.is_file() {
-        return;
-    }
-    let _ = Command::new("cmd.exe")
-        .arg("/C")
-        .arg("runtime\\setup_env.bat")
-        .current_dir(root)
-        .status();
-}
-
 impl SidecarClient {
     pub fn spawn(ctx: Option<egui::Context>, log_dir: &Path) -> Result<Self, String> {
         let root = find_project_root();
-        ensure_portable_runtime_ready(&root);
         let python_exe = find_python_executable(&root);
         let server_py = root.join("worker").join("server.py");
         if !server_py.is_file() {
@@ -93,18 +80,19 @@ impl SidecarClient {
             .current_dir(&root)
             .env("PYTHONUTF8", "1")
             .env("PYTHONIOENCODING", "utf-8")
+            .env("PYTHONNOUSERSITE", "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
 
         let ffmpeg_dir = root.join("runtime").join("ffmpeg");
-        let espeak_dir = root.join("runtime").join("espeak-ng");
+        let python_dir = root.join("runtime").join("python");
         let mut path_entries: Vec<PathBuf> = Vec::new();
         if ffmpeg_dir.is_dir() {
             path_entries.push(ffmpeg_dir);
         }
-        if espeak_dir.is_dir() {
-            path_entries.push(espeak_dir.clone());
+        if python_dir.is_dir() {
+            path_entries.push(python_dir);
         }
         if !path_entries.is_empty() {
             if let Some(existing_path) = std::env::var_os("PATH") {
@@ -113,15 +101,6 @@ impl SidecarClient {
             if let Ok(joined) = std::env::join_paths(path_entries) {
                 cmd.env("PATH", joined);
             }
-        }
-
-        let bundled_espeak_dll = espeak_dir.join("libespeak-ng.dll");
-        if bundled_espeak_dll.is_file() {
-            cmd.env("PHONEMIZER_ESPEAK_LIBRARY", bundled_espeak_dll);
-        }
-        let bundled_espeak_data = espeak_dir.join("espeak-ng-data");
-        if bundled_espeak_data.is_dir() {
-            cmd.env("ESPEAK_DATA_PATH", bundled_espeak_data);
         }
 
         #[cfg(windows)]

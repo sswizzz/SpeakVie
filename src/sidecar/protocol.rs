@@ -118,6 +118,8 @@ pub enum SidecarEvent {
     Ready {
         device: String,
         backend: String,
+        #[serde(default)]
+        torch_cuda: bool,
         gpu_name: Option<String>,
         vram_mb: Option<u64>,
         preset_voices: Vec<PresetVoiceInfo>,

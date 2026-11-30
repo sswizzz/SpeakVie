@@ -105,15 +105,21 @@ Cấu trúc thư mục chính:
 ## Yêu cầu hệ thống
 
 - **Hệ điều hành:** Windows 10 / 11 (64-bit)
-- **Python:** `>= 3.12`
-- **Rust:** `rustup` + `cargo` (toolchain MSVC hoặc `stable-x86_64-pc-windows-gnu`)
-- **eSpeak NG:** Cài đặt tại đường dẫn chuẩn trên Windows (bắt buộc để bộ phonemizer tiếng Việt hoạt động)
-- **FFmpeg:** Có `ffmpeg.exe` trong `PATH` (khuyến nghị bản có filter `rubberband` để chỉnh tốc độ/cao độ tự nhiên và xuất `.mp3`)
-- **Phần cứng:** Khuyến nghị GPU NVIDIA có `>= 4 GB VRAM` (PyTorch CUDA) để tạo giọng nhanh; nếu không có GPU, app tự chuyển sang chế độ CPU ONNX.
+- **Với bản cài đặt sẵn (`Setup.exe`):** Không cần cài đặt thêm Python hay FFmpeg — toàn bộ runtime ONNX, FFmpeg (`rubberband`) và trọng số AI **100% offline** đã được đóng gói sẵn.
+- **Phần cứng:** Mặc định chạy bản nhẹ **CPU ONNX** (không cần PyTorch, không cần GPU rời). Nếu máy có GPU NVIDIA (`>= 4 GB VRAM`), có thể bật tăng tốc GPU trực tiếp trong mục **Cài đặt → Tải hỗ trợ GPU (~8,2 GB)**.
+- **Dành cho lập trình viên tự build:** Cần Python `>= 3.12`, `rustup` + `cargo`, và `FFmpeg` trong `PATH`.
 
 ---
 
-## Hướng dẫn cài đặt & Build
+## Cài đặt nhanh (Người dùng cuối)
+
+1. Tải **`VieVoice-Studio-v1.1.0-Setup.exe`** từ mục [Releases](https://github.com/sswizzz/vievoice-studio/releases).
+2. Chạy file `Setup.exe`, làm theo hướng dẫn cài đặt rồi mở **VieVoice Studio** — chạy ngay **100% offline** cả giọng có sẵn lẫn nhân bản giọng.
+3. *(Tùy chọn)* Nếu muốn render tốc độ cao trên GPU NVIDIA, mở **Cài đặt → Tải hỗ trợ GPU (~8,2 GB)**.
+
+---
+
+## Hướng dẫn build từ mã nguồn (Dành cho lập trình viên)
 
 ### 1. Chuẩn bị môi trường Python (`.venv`)
 
@@ -124,25 +130,17 @@ cd vievoice-studio
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-```
-
-Nếu dùng **GPU NVIDIA CUDA**, cài bản PyTorch CUDA trước rồi cài dependencies dự án:
-
-```powershell
-# Ví dụ với CUDA 12.8
-pip install torch --index-url https://download.pytorch.org/whl/cu128
 pip install -e .
 ```
 
-Nếu chỉ dùng **CPU**, chạy trực tiếp:
+*(Tùy chọn)* Nếu muốn phát triển ở chế độ **GPU NVIDIA CUDA**, cài thêm `torch` & `torchaudio` CUDA trước hoặc sau khi cài:
 
 ```powershell
-pip install -e .
+pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu128
+pip install transformers safetensors
 ```
 
-> **Lưu ý lần chạy đầu:** Khi khởi động lần đầu (hoặc kích hoạt model từ Python), `VieNeu-TTS v3 Turbo` sẽ tải trọng số mô hình về cache cục bộ. Từ các lần sau, `worker/env_check.py` tự động bật chế độ offline (`HF_HUB_OFFLINE=1`) để khởi chạy không cần Internet.
-
-### 2. Build ứng dụng Rust & chạy
+### 2. Build ứng dụng Rust & đóng gói bộ cài đặt
 
 ```powershell
 cargo build --release
@@ -150,7 +148,7 @@ New-Item -ItemType Directory -Force -Path bin | Out-Null
 Copy-Item -Force target\release\vievoice-studio.exe bin\vievoice-studio.exe
 ```
 
-Sau khi copy xong, khởi chạy ứng dụng bằng cách chạy [run_app.bat](run_app.bat) hoặc mở trực tiếp `bin\vievoice-studio.exe`.
+Sau khi copy xong, khởi chạy ứng dụng bằng [run_app.bat](run_app.bat) hoặc đóng gói `Setup.exe` qua `scripts\build_setup_exe.ps1` (yêu cầu Inno Setup 6).
 
 > **Mẹo trên Windows dùng MinGW GNU (`x86_64-pc-windows-gnu`):** Nếu đường dẫn thư mục chứa ký tự Unicode có dấu (ví dụ `Tài liệu` / OneDrive), trình liên kết `ld.exe` có thể báo lỗi ghi file thực thi. Hãy trỏ `CARGO_TARGET_DIR` sang một thư mục ASCII trước khi build:
 >

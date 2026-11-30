@@ -1,8 +1,15 @@
 [package]
 name = "vievoice-studio"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 description = "VieVoice Studio — Offline Vietnamese Text-to-Speech & Voice Cloning Desktop App"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
 
 [dependencies]
 eframe = "0.31"

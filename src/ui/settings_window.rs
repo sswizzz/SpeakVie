@@ -7,6 +7,7 @@ pub struct SettingsAction {
     pub ui_changed: bool,
     pub device_changed: Option<String>,
     pub reset_ui: bool,
+    pub install_gpu_requested: bool,
 }
 
 const THEMES: &[(&str, &str)] = &[
@@ -30,18 +31,25 @@ const DENSITIES: &[(&str, &str)] = &[
     ("comfortable", "Thoáng"),
 ];
 
+#[allow(clippy::too_many_arguments)]
 pub fn render_settings_window(
     ctx: &egui::Context,
     open: &mut bool,
     ui_cfg: &mut UiSettings,
     device_mode: &str,
     is_busy: bool,
+    has_torch_cuda: bool,
+    can_install_gpu: bool,
+    gpu_installing: bool,
+    confirm_install_gpu: &mut bool,
+    gpu_name: Option<&str>,
     palette: &ThemePalette,
 ) -> SettingsAction {
     let mut result = SettingsAction {
         ui_changed: false,
         device_changed: None,
         reset_ui: false,
+        install_gpu_requested: false,
     };
 
     if !*open {
@@ -217,19 +225,80 @@ pub fn render_settings_window(
                 .show(ui, |ui| {
                     ui.label(RichText::new("Thiết bị AI").color(palette.text_muted));
                     ui.horizontal(|ui| {
-                        ui.add_enabled_ui(!is_busy, |ui| {
-                            for &(id, label) in &[("auto", "Tự động"), ("cuda", "GPU"), ("cpu", "CPU")] {
-                                if palette
-                                    .pill_label(ui, device_mode == id, label)
-                                    .clicked()
-                                    && device_mode != id
-                                {
+                        for &(id, label) in &[("auto", "Tự động"), ("cuda", "GPU"), ("cpu", "CPU")] {
+                            let pill_enabled =
+                                !is_busy && !gpu_installing && (id != "cuda" || has_torch_cuda);
+                            ui.add_enabled_ui(pill_enabled, |ui| {
+                                let resp = palette.pill_label(ui, device_mode == id, label);
+                                let resp = if id == "cuda" && !has_torch_cuda {
+                                    resp.on_disabled_hover_text(
+                                        "Chưa cài PyTorch CUDA — bấm nút Tải hỗ trợ GPU bên dưới",
+                                    )
+                                } else {
+                                    resp
+                                };
+                                if resp.clicked() && device_mode != id {
                                     result.device_changed = Some(id.to_string());
+                                }
+                            });
+                        }
+                    });
+                    ui.end_row();
+
+                    if !has_torch_cuda {
+                        ui.label(RichText::new("Tăng tốc GPU").color(palette.text_muted));
+                        ui.vertical(|ui| {
+                            let info_txt = match gpu_name {
+                                Some(name) => format!("Đang chạy CPU ONNX • Phát hiện {name}"),
+                                None => "Đang chạy bản nhẹ CPU ONNX (không cài PyTorch)".into(),
+                            };
+                            ui.label(RichText::new(info_txt).size(11.5).color(palette.text_muted));
+                            if can_install_gpu {
+                                ui.add_space(4.0);
+                                if gpu_installing {
+                                    ui.label(
+                                        RichText::new("Đang tải & cài hỗ trợ GPU CUDA (~8,2 GB)...")
+                                            .size(12.0)
+                                            .color(palette.status_warn),
+                                    );
+                                } else if *confirm_install_gpu {
+                                    ui.horizontal(|ui| {
+                                        if ui
+                                            .add_enabled(
+                                                !is_busy,
+                                                egui::Button::new(
+                                                    RichText::new("Xác nhận tải ~8,2 GB?")
+                                                        .color(palette.accent_fg)
+                                                        .strong(),
+                                                )
+                                                .fill(palette.accent)
+                                                .small(),
+                                            )
+                                            .clicked()
+                                        {
+                                            *confirm_install_gpu = false;
+                                            result.install_gpu_requested = true;
+                                        }
+                                        if ui.small_button("Hủy").clicked() {
+                                            *confirm_install_gpu = false;
+                                        }
+                                    });
+                                } else if ui
+                                    .add_enabled(
+                                        !is_busy,
+                                        egui::Button::new("Tải hỗ trợ GPU (~8,2 GB)").small(),
+                                    )
+                                    .on_hover_text(
+                                        "Tải PyTorch CUDA (~8,2 GB) để chạy bằng GPU NVIDIA",
+                                    )
+                                    .clicked()
+                                {
+                                    *confirm_install_gpu = true;
                                 }
                             }
                         });
-                    });
-                    ui.end_row();
+                        ui.end_row();
+                    }
 
                     ui.label(RichText::new("Nén SRT tối đa").color(palette.text_muted));
                     ui.horizontal(|ui| {

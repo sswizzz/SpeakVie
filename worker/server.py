@@ -119,6 +119,7 @@ class SidecarController:
                             "type": "ready",
                             "device": self.engine.active_device,
                             "backend": self.engine.active_backend,
+                            "torch_cuda": bool(hw.get("torch_cuda", False)),
                             "gpu_name": hw.get("gpu_name"),
                             "vram_mb": hw.get("vram_mb"),
                             "preset_voices": voices,

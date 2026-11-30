@@ -9,14 +9,39 @@ from pathlib import Path
 from typing import Any
 
 
+def configure_bundled_models() -> Path | None:
+    """Point HF_HUB_CACHE to bundled models/hf_hub if ONNX weights are shipped with the app."""
+    project_root = Path(__file__).resolve().parent.parent
+    bundled_hf_hub = project_root / "models" / "hf_hub"
+    has_turbo = (bundled_hf_hub / "models--pnnbao-ump--VieNeu-TTS-v3-Turbo").is_dir()
+    has_codec = (bundled_hf_hub / "models--OpenMOSS-Team--MOSS-Audio-Tokenizer-Nano-ONNX").is_dir()
+    if has_turbo and has_codec:
+        os.environ.setdefault("HF_HUB_CACHE", str(bundled_hf_hub))
+        if os.environ.get("VIEVOICE_ALLOW_ONLINE") != "1":
+            os.environ["HF_HUB_OFFLINE"] = "1"
+            os.environ["TRANSFORMERS_OFFLINE"] = "1"
+        return bundled_hf_hub
+    return None
+
+
 def configure_offline_cache() -> bool:
     """Enable HF offline mode immediately when models are already cached locally."""
+    if os.environ.get("VIEVOICE_ALLOW_ONLINE") == "1":
+        configure_bundled_models()
+        return False
+
+    if configure_bundled_models() is not None:
+        return True
+
     if os.environ.get("HF_HUB_OFFLINE") == "1":
         return True
 
-    hf_hub = Path.home() / ".cache" / "huggingface" / "hub"
+    hf_hub = Path(os.environ.get("HF_HUB_CACHE") or (Path.home() / ".cache" / "huggingface" / "hub"))
     has_backbone = (hf_hub / "models--pnnbao-ump--VieNeu-TTS-v3-Turbo").exists()
-    has_tokenizer = (hf_hub / "models--OpenMOSS-Team--MOSS-Audio-Tokenizer-Nano").exists()
+    has_tokenizer = (
+        (hf_hub / "models--OpenMOSS-Team--MOSS-Audio-Tokenizer-Nano-ONNX").exists()
+        or (hf_hub / "models--OpenMOSS-Team--MOSS-Audio-Tokenizer-Nano").exists()
+    )
     if has_backbone and has_tokenizer:
         os.environ["HF_HUB_OFFLINE"] = "1"
         os.environ["TRANSFORMERS_OFFLINE"] = "1"

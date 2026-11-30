@@ -50,7 +50,7 @@ class VieNeuEngine:
         self.active_device: str = "cpu"
         self.active_backend: str = "onnx"
 
-        if target_device == "cuda":
+        if target_device == "cuda" and self.hardware.get("torch_cuda"):
             try:
                 self.tts = Vieneu(mode="v3turbo", device="cuda", backend="auto")
                 self.active_device = "cuda"
@@ -62,6 +62,8 @@ class VieNeuEngine:
                 self.active_device = "cpu"
                 self.active_backend = getattr(self.tts, "backend", "onnx")
         else:
+            if target_device == "cuda":
+                logger.info("PyTorch CUDA not installed; running CPU ONNX backend.")
             self.tts = Vieneu(mode="v3turbo", device="cpu", backend="onnx")
             self.active_device = "cpu"
             self.active_backend = getattr(self.tts, "backend", "onnx")
