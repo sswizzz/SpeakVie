@@ -1,6 +1,6 @@
 {
   "meta": {
-    "note": "VieVoice Studio custom offline voice embeddings (VieNeu-TTS v3 Turbo)"
+    "note": "SpeakVie custom offline voice embeddings (VieNeu-TTS v3 Turbo)"
   },
   "presets": {
     "review_phim_nu": {

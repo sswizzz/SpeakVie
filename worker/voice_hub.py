@@ -106,7 +106,7 @@ def save_custom_voices_json(
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "meta": {
-            "note": "VieVoice Studio custom offline voice embeddings (VieNeu-TTS v3 Turbo)",
+            "note": "SpeakVie custom offline voice embeddings (VieNeu-TTS v3 Turbo)",
         },
         "presets": presets,
     }
@@ -203,7 +203,7 @@ def pull_edge_voice_sample(template_id: str, dst_wav: str | Path) -> tuple[dict[
     dst = Path(dst_wav)
     dst.parent.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.TemporaryDirectory(prefix="vievoice_edge_") as tmpdir:
+    with tempfile.TemporaryDirectory(prefix="speakvie_edge_") as tmpdir:
         tmp_mp3 = Path(tmpdir) / f"{template_id}.mp3"
         last_exc: Exception | None = None
         for _attempt in range(2):

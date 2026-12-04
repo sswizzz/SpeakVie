@@ -3,10 +3,10 @@ chcp 65001 >nul
 setlocal EnableExtensions
 cd /d "%~dp0.."
 
-title VieVoice Studio - Cai dat ho tro GPU NVIDIA CUDA
+title SpeakVie - Cai dat ho tro GPU NVIDIA CUDA
 
 echo ============================================================================
-echo   VieVoice Studio - Tai & cai dat ho tro GPU NVIDIA CUDA (~8,2 GB)
+echo   SpeakVie - Tai & cai dat ho tro GPU NVIDIA CUDA (~8,2 GB)
 echo ============================================================================
 echo.
 
@@ -47,7 +47,7 @@ if errorlevel 1 (
 
 echo.
 echo [3/3] Dang tai trong so PyTorch GPU vao cache offline & kiem tra CUDA...
-set "VIEVOICE_ALLOW_ONLINE=1"
+set "SPEAKVIE_ALLOW_ONLINE=1"
 set "HF_HUB_OFFLINE=0"
 set "TRANSFORMERS_OFFLINE=0"
 "%PY_BIN%" -c "import torch; print('CUDA san sang:', torch.cuda.is_available()); from worker.env_check import configure_bundled_models; configure_bundled_models(); from huggingface_hub import snapshot_download; snapshot_download('pnnbao-ump/VieNeu-TTS-v3-Turbo', allow_patterns=['update/*']); snapshot_download('OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano')"
@@ -59,7 +59,7 @@ if errorlevel 1 (
 
 echo.
 echo ============================================================================
-echo   Cai dat GPU CUDA hoan tat! Dang quay lai VieVoice Studio...
+echo   Cai dat GPU CUDA hoan tat! Dang quay lai SpeakVie...
 echo ============================================================================
 timeout /t 2 >nul
 exit /b 0

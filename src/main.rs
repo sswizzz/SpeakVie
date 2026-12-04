@@ -7,20 +7,20 @@ mod srt;
 mod storage;
 mod ui;
 
-use app::VieVoiceApp;
+use app::SpeakVieApp;
 
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("VieVoice Studio — TTS Tiếng Việt & Voice Cloning Offline")
+            .with_title("SpeakVie — TTS Tiếng Việt & Voice Cloning Offline")
             .with_inner_size([1160.0, 760.0])
             .with_min_inner_size([920.0, 620.0]),
         ..Default::default()
     };
 
     eframe::run_native(
-        "VieVoice Studio",
+        "SpeakVie",
         options,
-        Box::new(|cc| Ok(Box::new(VieVoiceApp::new(cc)))),
+        Box::new(|cc| Ok(Box::new(SpeakVieApp::new(cc)))),
     )
 }

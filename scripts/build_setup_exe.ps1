@@ -1,6 +1,6 @@
 ﻿param(
     [string]$Version = "1.1.0",
-    [string]$ExePath = "bin\vievoice-studio.exe",
+    [string]$ExePath = "bin\speak-vie.exe",
     [string]$OutDir = "dist"
 )
 
@@ -125,8 +125,10 @@ Get-ChildItem -LiteralPath $PyDst -Directory -Recurse -Filter "__pycache__" -Err
 Get-ChildItem -LiteralPath $PyDst -File -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in ".pyc", ".pyo", ".pdb" } | Remove-Item -Force -ErrorAction SilentlyContinue
 
 Write-Host "[4/7] Dang dong goi ung dung, FFmpeg, worker & data mac dinh..."
-Copy-Item -Force -LiteralPath $ResolvedExe -Destination (Join-Path $StageDir "VieVoice-Studio.exe")
+Copy-Item -Force -LiteralPath $ResolvedExe -Destination (Join-Path $StageDir "SpeakVie.exe")
 Copy-Item -Force -LiteralPath (Join-Path $ProjectRoot "README.md") -Destination (Join-Path $StageDir "README.md")
+Copy-Item -Force -LiteralPath (Join-Path $ProjectRoot "LICENSE") -Destination (Join-Path $StageDir "LICENSE")
+Copy-Item -Force -LiteralPath (Join-Path $ProjectRoot "NOTICE") -Destination (Join-Path $StageDir "NOTICE")
 
 $FfmpegDst = Join-Path $StageDir "runtime\ffmpeg"
 New-Item -ItemType Directory -Force -Path $FfmpegDst | Out-Null
@@ -277,14 +279,14 @@ print(f'SMOKE OK: backend={eng.active_backend}, voices={len(voices)}, samples={w
 # Remove any __pycache__ created during smoke test
 Get-ChildItem -LiteralPath $StageDir -Directory -Recurse -Filter "__pycache__" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
-Write-Host "[7/7] Dang bien dich bo cai dat VieVoice-Studio-v$Version-Setup.exe (Inno Setup 6)..."
+Write-Host "[7/7] Dang bien dich bo cai dat SpeakVie-v$Version-Setup.exe (Inno Setup 6)..."
 $IssPath = Join-Path $ProjectRoot "scripts\installer.iss"
 & $IsccExe "/DAppVersion=$Version" "/DStageDir=$StageDir" "/DOutDir=$ResolvedOutDir" $IssPath
 if ($LASTEXITCODE -ne 0) {
     throw "Bien dich Inno Setup that bai."
 }
 
-$SetupName = "VieVoice-Studio-v$Version-Setup.exe"
+$SetupName = "SpeakVie-v$Version-Setup.exe"
 $SetupPath = Join-Path $ResolvedOutDir $SetupName
 if (-not (Test-Path -LiteralPath $SetupPath -PathType Leaf)) {
     throw "Khong thay file Setup dau ra: $SetupPath"

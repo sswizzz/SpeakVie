@@ -17,7 +17,7 @@ def configure_bundled_models() -> Path | None:
     has_codec = (bundled_hf_hub / "models--OpenMOSS-Team--MOSS-Audio-Tokenizer-Nano-ONNX").is_dir()
     if has_turbo and has_codec:
         os.environ.setdefault("HF_HUB_CACHE", str(bundled_hf_hub))
-        if os.environ.get("VIEVOICE_ALLOW_ONLINE") != "1":
+        if os.environ.get("SPEAKVIE_ALLOW_ONLINE") != "1":
             os.environ["HF_HUB_OFFLINE"] = "1"
             os.environ["TRANSFORMERS_OFFLINE"] = "1"
         return bundled_hf_hub
@@ -26,7 +26,7 @@ def configure_bundled_models() -> Path | None:
 
 def configure_offline_cache() -> bool:
     """Enable HF offline mode immediately when models are already cached locally."""
-    if os.environ.get("VIEVOICE_ALLOW_ONLINE") == "1":
+    if os.environ.get("SPEAKVIE_ALLOW_ONLINE") == "1":
         configure_bundled_models()
         return False
 

@@ -13,7 +13,7 @@ import numpy as np
 from .env_check import configure_espeak, configure_offline_cache, detect_hardware
 from .voice_hub import DEFAULT_CUSTOM_VOICES_PATH, load_custom_voices_json, save_custom_voices_json
 
-logger = logging.getLogger("vievoice.engine")
+logger = logging.getLogger("speakvie.engine")
 
 
 def is_northern_preset_label(label: str) -> bool:

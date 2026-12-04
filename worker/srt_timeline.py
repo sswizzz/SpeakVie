@@ -87,7 +87,7 @@ def time_stretch_ffmpeg(
         return f"asetrate={new_rate},aresample={sample_rate},atempo={tempo_comp:.4f}"
 
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    with tempfile.TemporaryDirectory(prefix="vievoice_srt_") as tmpdir:
+    with tempfile.TemporaryDirectory(prefix="speakvie_srt_") as tmpdir:
         in_wav = Path(tmpdir) / "in.wav"
         out_wav = Path(tmpdir) / "out.wav"
         sf.write(str(in_wav), mono, int(sample_rate), subtype="PCM_16")

@@ -1,4 +1,4 @@
-"""NDJSON IPC server for VieVoice Studio AI Sidecar."""
+"""NDJSON IPC server for SpeakVie AI Sidecar."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="[worker] %(asctime)s %(levelname)s: %(message)s",
 )
-logger = logging.getLogger("vievoice.server")
+logger = logging.getLogger("speakvie.server")
 
 from .audio_stitcher import save_wav, stitch_audio  # noqa: E402
 from .env_check import configure_espeak, configure_offline_cache  # noqa: E402

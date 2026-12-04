@@ -1,1 +1,1 @@
-"""VieVoice Studio Python AI Sidecar."""
+"""SpeakVie Python AI Sidecar."""

@@ -230,7 +230,7 @@ mod tests {
         let (has_ff, has_rb) = check_ffmpeg_capabilities();
         assert!(has_ff, "FFmpeg must be installed");
 
-        let tmp = std::env::temp_dir().join("vievoice_ffmpeg_test");
+        let tmp = std::env::temp_dir().join("speakvie_ffmpeg_test");
         let _ = fs::create_dir_all(&tmp);
         let src = tmp.join("src.wav");
         let fast = tmp.join("fast.wav");

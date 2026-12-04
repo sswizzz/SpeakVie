@@ -23,7 +23,7 @@ use crate::ui::settings_window::render_settings_window;
 use crate::ui::theme::{apply_theme, setup_fonts, ThemePalette};
 use crate::ui::voice_panel::{render_voice_panel, CloneDraftState, VoicePanelAction, VoiceTab};
 
-pub struct VieVoiceApp {
+pub struct SpeakVieApp {
     storage: AppStorage,
     settings: AppSettings,
     palette: ThemePalette,
@@ -74,7 +74,7 @@ pub struct VieVoiceApp {
     banner_message: Option<(String, bool, Instant)>,
 }
 
-impl VieVoiceApp {
+impl SpeakVieApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         setup_fonts(&cc.egui_ctx);
 
@@ -765,7 +765,7 @@ impl VieVoiceApp {
                 }
             }
             VoicePanelAction::ExportVoicePack => {
-                let default_name = format!("vievoice_pack_{}.json", Local::now().format("%Y%m%d"));
+                let default_name = format!("speakvie_pack_{}.json", Local::now().format("%Y%m%d"));
                 if let Some(dst) = rfd::FileDialog::new()
                     .set_file_name(&default_name)
                     .add_filter("Voice Pack JSON", &["json"])
@@ -793,7 +793,7 @@ impl VieVoiceApp {
                     if let Some(ref client) = self.sidecar {
                         let cmd = SidecarCommand::PreviewVoice {
                             voice_id: voice_id.clone(),
-                            text: "Xin chào! Đây là giọng đọc tiếng Việt chạy trên VieVoice.".into(),
+                            text: "Xin chào! Đây là giọng đọc tiếng Việt chạy trên SpeakVie.".into(),
                             output_wav: cache_wav.to_string_lossy().to_string(),
                         };
                         match client.send(&cmd) {
@@ -838,7 +838,7 @@ impl VieVoiceApp {
     }
 }
 
-impl eframe::App for VieVoiceApp {
+impl eframe::App for SpeakVieApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_sidecar_events();
 
@@ -973,7 +973,7 @@ impl eframe::App for VieVoiceApp {
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new("VieVoice")
+                        RichText::new("SpeakVie")
                             .size(16.0)
                             .strong()
                             .color(self.palette.text_primary),
@@ -1023,7 +1023,7 @@ impl eframe::App for VieVoiceApp {
                             ExportFormat::Mp3 => ("mp3", "MP3 Audio"),
                         };
                         let default_name =
-                            format!("vievoice_{}.{}", Local::now().format("%Y%m%d_%H%M%S"), ext);
+                            format!("speakvie_{}.{}", Local::now().format("%Y%m%d_%H%M%S"), ext);
                         if let Some(dst) = rfd::FileDialog::new()
                             .set_file_name(&default_name)
                             .add_filter(label, &[ext])

@@ -1,8 +1,8 @@
-# VieVoice Studio
+# SpeakVie
 
 Ứng dụng desktop chuyển văn bản thành giọng nói (**Text-to-Speech**) và nhân bản giọng nói (**Voice Cloning**) tiếng Việt chạy **100% offline** trên Windows.
 
-VieVoice Studio kết hợp giao diện native viết bằng **Rust** (`eframe 0.31` / `egui 0.31`) với tiến trình AI nền viết bằng **Python** (`VieNeu-TTS v3 Turbo`), giao tiếp qua giao thức **JSON-Lines stdin/stdout IPC** và tự động ưu tiên **GPU NVIDIA CUDA (PyTorch)** hoặc dự phòng **CPU ONNX** khi máy không có GPU.
+SpeakVie kết hợp giao diện native viết bằng **Rust** (`eframe 0.31` / `egui 0.31`) với tiến trình AI nền viết bằng **Python** (`VieNeu-TTS v3 Turbo`), giao tiếp qua giao thức **JSON-Lines stdin/stdout IPC** và tự động ưu tiên **GPU NVIDIA CUDA (PyTorch)** hoặc dự phòng **CPU ONNX** khi máy không có GPU.
 
 ---
 
@@ -61,7 +61,7 @@ Cấu trúc thư mục chính:
 .
 ├── Cargo.toml                  # Cấu hình & dependencies phía Rust
 ├── pyproject.toml              # Cấu hình môi trường Python & pytest
-├── run_app.bat                 # Launcher mở nhanh bin\vievoice-studio.exe
+├── run_app.bat                 # Launcher mở nhanh bin\speak-vie.exe
 ├── bin/                        # Chứa file thực thi release (gitignored)
 ├── src/
 │   ├── main.rs                 # Entry point ứng dụng eframe
@@ -113,8 +113,8 @@ Cấu trúc thư mục chính:
 
 ## Cài đặt nhanh (Người dùng cuối)
 
-1. Tải **`VieVoice-Studio-v1.1.0-Setup.exe`** từ mục [Releases](https://github.com/sswizzz/vievoice-studio/releases).
-2. Chạy file `Setup.exe`, làm theo hướng dẫn cài đặt rồi mở **VieVoice Studio** — chạy ngay **100% offline** cả giọng có sẵn lẫn nhân bản giọng.
+1. Tải **`SpeakVie-v1.1.0-Setup.exe`** từ mục [Releases](https://github.com/sswizzz/SpeakVie/releases).
+2. Chạy file `Setup.exe`, làm theo hướng dẫn cài đặt rồi mở **SpeakVie** — chạy ngay **100% offline** cả giọng có sẵn lẫn nhân bản giọng.
 3. *(Tùy chọn)* Nếu muốn render tốc độ cao trên GPU NVIDIA, mở **Cài đặt → Tải hỗ trợ GPU (~8,2 GB)**.
 
 ---
@@ -124,8 +124,8 @@ Cấu trúc thư mục chính:
 ### 1. Chuẩn bị môi trường Python (`.venv`)
 
 ```powershell
-git clone https://github.com/sswizzz/vievoice-studio.git
-cd vievoice-studio
+git clone https://github.com/sswizzz/SpeakVie.git
+cd SpeakVie
 
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -145,7 +145,7 @@ pip install transformers safetensors
 ```powershell
 cargo build --release
 New-Item -ItemType Directory -Force -Path bin | Out-Null
-Copy-Item -Force target\release\vievoice-studio.exe bin\vievoice-studio.exe
+Copy-Item -Force target\release\speak-vie.exe bin\speak-vie.exe
 ```
 
 Sau khi copy xong, khởi chạy ứng dụng bằng [run_app.bat](run_app.bat) hoặc đóng gói `Setup.exe` qua `scripts\build_setup_exe.ps1` (yêu cầu Inno Setup 6).
@@ -153,9 +153,9 @@ Sau khi copy xong, khởi chạy ứng dụng bằng [run_app.bat](run_app.bat) 
 > **Mẹo trên Windows dùng MinGW GNU (`x86_64-pc-windows-gnu`):** Nếu đường dẫn thư mục chứa ký tự Unicode có dấu (ví dụ `Tài liệu` / OneDrive), trình liên kết `ld.exe` có thể báo lỗi ghi file thực thi. Hãy trỏ `CARGO_TARGET_DIR` sang một thư mục ASCII trước khi build:
 >
 > ```powershell
-> $env:CARGO_TARGET_DIR = "C:\temp\vievoice-target"
+> $env:CARGO_TARGET_DIR = "C:\temp\speakvie-target"
 > cargo +stable-x86_64-pc-windows-gnu build --release
-> Copy-Item -Force "$env:CARGO_TARGET_DIR\release\vievoice-studio.exe" "bin\vievoice-studio.exe"
+> Copy-Item -Force "$env:CARGO_TARGET_DIR\release\speak-vie.exe" "bin\speak-vie.exe"
 > ```
 
 ---
@@ -211,3 +211,19 @@ cargo test
 - **File `.srt` thời lượng quá dài (3–4+ giờ):** Nên tách nhỏ file `.srt` thành từng phần khoảng **30–60 phút** -version`.để giữ mức RAM thấp, tránh treo/lag khi dựng sóng âm và dễ quản lý tiến độ.
 - **Thiếu FFmpeg hoặc eSpeak NG:** Nếu thấy cảnh báo thiếu `FFmpeg` trong app hoặc lỗi phonemizer, kiểm tra lại biến `PATH` và thử mở terminal mới chạy `ffmpeg 
 - **Kiểm tra nhật ký lỗi AI Sidecar:** Toàn bộ log chi tiết của tiến trình Python được ghi tại `data/worker.log`.
+
+
+---
+
+## Giấy phép (License)
+
+Dự án được phát hành theo giấy phép **[PolyForm Noncommercial License 1.0.0](LICENSE)** (`PolyForm-Noncommercial-1.0.0`).
+
+- **Được phép:** Sử dụng, nghiên cứu, sửa đổi và chia sẻ miễn phí cho mục đích cá nhân, học tập, nghiên cứu hoặc phi lợi nhuận.
+- **Không được phép:** Sử dụng cho mục đích thương mại, bán lại, đóng gói kinh doanh, cung cấp dịch vụ thu phí (SaaS) hoặc kiếm tiền dựa trên dự án khi chưa có sự đồng ý bằng văn bản từ tác giả.
+
+```text
+Required Notice: Copyright 2026 SswiZz (https://github.com/sswizzz/SpeakVie)
+```
+
+*Lưu ý: Các thư viện và mô hình AI bên thứ ba đi kèm giữ nguyên giấy phép gốc của từng dự án.*

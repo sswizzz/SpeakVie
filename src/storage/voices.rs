@@ -382,7 +382,7 @@ mod tests {
 
     #[test]
     fn test_profile_persistence() {
-        let tmp = std::env::temp_dir().join("vievoice_storage_test");
+        let tmp = std::env::temp_dir().join("speakvie_storage_test");
         let _ = fs::remove_dir_all(&tmp);
         let storage = AppStorage::new(&tmp);
         let mut profiles = storage.load_profiles();
@@ -414,7 +414,7 @@ mod tests {
 
     #[test]
     fn test_preview_wav_path_unique_ascii() {
-        let tmp = std::env::temp_dir().join("vievoice_preview_path_test");
+        let tmp = std::env::temp_dir().join("speakvie_preview_path_test");
         let storage = AppStorage::new(&tmp);
         let p1 = storage.preview_wav_path("Adam bựa");
         let p2 = storage.preview_wav_path("Trúc Ly");
@@ -427,7 +427,7 @@ mod tests {
 
     #[test]
     fn test_preset_voices_cache_roundtrip() {
-        let tmp = std::env::temp_dir().join("vievoice_preset_cache_test");
+        let tmp = std::env::temp_dir().join("speakvie_preset_cache_test");
         let _ = fs::remove_dir_all(&tmp);
         let storage = AppStorage::new(&tmp);
         assert!(storage.load_preset_voices_cache().is_empty());
@@ -446,7 +446,7 @@ mod tests {
 
     #[test]
     fn test_legacy_settings_loads_with_ui_defaults() {
-        let tmp = std::env::temp_dir().join("vievoice_legacy_settings_test");
+        let tmp = std::env::temp_dir().join("speakvie_legacy_settings_test");
         let _ = fs::remove_dir_all(&tmp);
         let storage = AppStorage::new(&tmp);
         let legacy = r#"{
@@ -491,7 +491,7 @@ mod tests {
 
     #[test]
     fn test_output_files_list_delete_and_clear() {
-        let tmp = std::env::temp_dir().join("vievoice_outputs_list_test");
+        let tmp = std::env::temp_dir().join("speakvie_outputs_list_test");
         let _ = fs::remove_dir_all(&tmp);
         let storage = AppStorage::new(&tmp);
 

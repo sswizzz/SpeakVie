@@ -10,18 +10,19 @@
 
 [Setup]
 AppId={{8F9C2E31-5E8E-4A3F-9A41-61E8C02B1100}
-AppName=VieVoice Studio
+AppName=SpeakVie
 AppVersion={#AppVersion}
-AppVerName=VieVoice Studio v{#AppVersion}
+AppVerName=SpeakVie v{#AppVersion}
 AppPublisher=SswiZz
-AppPublisherURL=https://github.com/sswizzz/vievoice-studio
-DefaultDirName={autopf}\VieVoice Studio
-DefaultGroupName=VieVoice Studio
+AppPublisherURL=https://github.com/sswizzz/SpeakVie
+DefaultDirName={autopf}\SpeakVie
+DefaultGroupName=SpeakVie
 AllowNoIcons=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir={#OutDir}
-OutputBaseFilename=VieVoice-Studio-v{#AppVersion}-Setup
+OutputBaseFilename=SpeakVie-v{#AppVersion}-Setup
+LicenseFile=..\LICENSE
 Compression=lzma2/ultra64
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
@@ -30,7 +31,7 @@ WizardStyle=modern
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-UninstallDisplayIcon={app}\VieVoice-Studio.exe
+UninstallDisplayIcon={app}\SpeakVie.exe
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -42,8 +43,8 @@ Name: "desktopicon"; Description: "Create a &Desktop shortcut"; GroupDescription
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\VieVoice Studio"; Filename: "{app}\VieVoice-Studio.exe"
-Name: "{autodesktop}\VieVoice Studio"; Filename: "{app}\VieVoice-Studio.exe"; Tasks: desktopicon
+Name: "{autoprograms}\SpeakVie"; Filename: "{app}\SpeakVie.exe"
+Name: "{autodesktop}\SpeakVie"; Filename: "{app}\SpeakVie.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\VieVoice-Studio.exe"; Description: "Launch VieVoice Studio now"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\SpeakVie.exe"; Description: "Launch SpeakVie now"; Flags: nowait postinstall skipifsilent
