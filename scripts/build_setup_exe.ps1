@@ -127,6 +127,7 @@ Get-ChildItem -LiteralPath $PyDst -File -Recurse -ErrorAction SilentlyContinue |
 Write-Host "[4/7] Dang dong goi ung dung, FFmpeg, worker & data mac dinh..."
 Copy-Item -Force -LiteralPath $ResolvedExe -Destination (Join-Path $StageDir "SpeakVie.exe")
 Copy-Item -Force -LiteralPath (Join-Path $ProjectRoot "README.md") -Destination (Join-Path $StageDir "README.md")
+Copy-Item -Force -LiteralPath (Join-Path $ProjectRoot "LICENSE") -Destination (Join-Path $StageDir "LICENSE")
 
 $FfmpegDst = Join-Path $StageDir "runtime\ffmpeg"
 New-Item -ItemType Directory -Force -Path $FfmpegDst | Out-Null

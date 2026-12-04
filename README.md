@@ -211,3 +211,10 @@ cargo test
 - **File `.srt` thời lượng quá dài (3–4+ giờ):** Nên tách nhỏ file `.srt` thành từng phần khoảng **30–60 phút** -version`.để giữ mức RAM thấp, tránh treo/lag khi dựng sóng âm và dễ quản lý tiến độ.
 - **Thiếu FFmpeg hoặc eSpeak NG:** Nếu thấy cảnh báo thiếu `FFmpeg` trong app hoặc lỗi phonemizer, kiểm tra lại biến `PATH` và thử mở terminal mới chạy `ffmpeg 
 - **Kiểm tra nhật ký lỗi AI Sidecar:** Toàn bộ log chi tiết của tiến trình Python được ghi tại `data/worker.log`.
+
+
+---
+
+## Giấy phép (License)
+
+Dự án này sử dụng giấy phép [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE).

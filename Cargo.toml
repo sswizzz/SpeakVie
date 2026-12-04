@@ -2,6 +2,7 @@
 name = "speak-vie"
 version = "1.1.0"
 edition = "2021"
+license = "AGPL-3.0-only"
 description = "SpeakVie — Offline Vietnamese Text-to-Speech & Voice Cloning Desktop App"
 
 [profile.release]
