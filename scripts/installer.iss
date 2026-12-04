@@ -22,7 +22,6 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir={#OutDir}
 OutputBaseFilename=SpeakVie-v{#AppVersion}-Setup
-LicenseFile=..\LICENSE
 Compression=lzma2/ultra64
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
