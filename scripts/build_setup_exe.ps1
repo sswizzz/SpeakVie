@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$Version = "1.1.0",
+    [string]$Version = "1.2.0",
     [string]$ExePath = "bin\speak-vie.exe",
     [string]$OutDir = "dist"
 )
@@ -161,6 +161,7 @@ $DefaultSettings = @{
     last_preset_voice = "review_phim_nu"
     last_cloned_voice_id = $null
     ui = @{
+        language = "vi"
         theme = "obsidian"
         accent = "mono"
         editor_font_size = 15.0

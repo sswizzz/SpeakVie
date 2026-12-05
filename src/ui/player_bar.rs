@@ -2,6 +2,7 @@ use egui::{Pos2, Rect, RichText, Sense, Slider, Stroke, Ui};
 
 use crate::audio::ffmpeg::ExportFormat;
 use crate::audio::player::AudioPlayer;
+use crate::ui::i18n::Strings;
 use crate::ui::theme::{MediaIcon, ThemePalette};
 
 pub enum PlayerAction {
@@ -20,6 +21,7 @@ pub fn render_player_bar(
     ui: &mut Ui,
     player: &mut AudioPlayer,
     palette: &ThemePalette,
+    t: &Strings,
 ) -> PlayerAction {
     let mut action = PlayerAction::None;
     let has_audio = player.current_path.is_some();
@@ -32,7 +34,7 @@ pub fn render_player_bar(
             } else {
                 MediaIcon::Play
             };
-            let play_tip = if is_playing { "Tạm dừng" } else { "Phát" };
+            let play_tip = if is_playing { t.tip_pause } else { t.tip_play };
             if palette
                 .icon_button(
                     ui,
@@ -54,7 +56,7 @@ pub fn render_player_bar(
                     egui::vec2(34.0, 32.0),
                     false,
                     has_audio,
-                    "Dừng",
+                    t.tip_stop,
                 )
                 .clicked()
             {
@@ -95,7 +97,7 @@ pub fn render_player_bar(
                 painter.text(
                     rect.center(),
                     egui::Align2::CENTER_CENTER,
-                    "Chưa có âm thanh",
+                    t.empty_waveform,
                     egui::FontId::proportional(11.5),
                     palette.text_muted,
                 );
@@ -143,7 +145,7 @@ pub fn render_player_bar(
             }
 
             // Volume
-            ui.label(RichText::new("Âm").size(12.0).color(palette.text_muted));
+            ui.label(RichText::new(t.lbl_volume).size(12.0).color(palette.text_muted));
             let mut vol = player.volume;
             if ui
                 .add(

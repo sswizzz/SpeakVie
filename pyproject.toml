@@ -1,6 +1,6 @@
 [project]
 name = "speak-vie"
-version = "0.1.0"
+version = "1.2.0"
 description = "Offline Vietnamese Text-to-Speech & Voice Cloning AI Sidecar"
 license = { file = "LICENSE" }
 requires-python = ">=3.12"

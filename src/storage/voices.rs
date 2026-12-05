@@ -71,6 +71,7 @@ fn default_source() -> String {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct UiSettings {
+    pub language: String,
     pub theme: String,
     pub accent: String,
     pub editor_font_size: f32,
@@ -84,6 +85,7 @@ pub struct UiSettings {
 impl Default for UiSettings {
     fn default() -> Self {
         Self {
+            language: "vi".into(),
             theme: "graphite".into(),
             accent: "mono".into(),
             editor_font_size: 15.0,
@@ -470,8 +472,41 @@ mod tests {
         storage.save_settings(&updated);
 
         let reloaded = storage.load_settings();
+        assert_eq!(reloaded.ui.language, "vi");
         assert_eq!(reloaded.ui.theme, "light");
         assert_eq!(reloaded.ui.editor_font_size, 18.0);
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_ui_language_default_and_roundtrip() {
+        let tmp = std::env::temp_dir().join("speakvie_language_settings_test");
+        let _ = fs::remove_dir_all(&tmp);
+        let storage = AppStorage::new(&tmp);
+
+        let defaults = UiSettings::default();
+        assert_eq!(defaults.language, "vi");
+
+        // Legacy settings without `language` field inside `ui` must fall back to `"vi"`
+        let legacy_ui = r#"{
+            "device_mode": "auto",
+            "ui": {
+                "theme": "obsidian",
+                "accent": "blue"
+            }
+        }"#;
+        fs::write(&storage.settings_file, legacy_ui).unwrap();
+        let loaded_legacy = storage.load_settings();
+        assert_eq!(loaded_legacy.ui.language, "vi");
+        assert_eq!(loaded_legacy.ui.theme, "obsidian");
+
+        // Saving and reloading `"en"`
+        let mut updated = loaded_legacy;
+        updated.ui.language = "en".into();
+        storage.save_settings(&updated);
+
+        let reloaded = storage.load_settings();
+        assert_eq!(reloaded.ui.language, "en");
         let _ = fs::remove_dir_all(&tmp);
     }
 

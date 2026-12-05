@@ -4,6 +4,7 @@ use egui::{Color32, RichText, ScrollArea, Sense, Slider, TextEdit, Ui};
 
 use crate::sidecar::protocol::PresetVoiceInfo;
 use crate::storage::voices::{AppStorage, VoiceProfile};
+use crate::ui::i18n::Strings;
 use crate::ui::theme::{MediaIcon, ThemePalette};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,6 +115,7 @@ pub fn render_voice_panel(
     previewing_voice_id: Option<&str>,
     playing_path: Option<&Path>,
     is_playing: bool,
+    t: &Strings,
 ) -> VoicePanelAction {
     let mut action = VoicePanelAction::None;
     let op_locked = is_busy || busy_voice_op.is_some();
@@ -132,7 +134,7 @@ pub fn render_voice_panel(
                     .tab_label(
                         ui,
                         preset_selected,
-                        format!("Có sẵn ({})", preset_voices.len()),
+                        format!("{} ({})", t.tab_presets, preset_voices.len()),
                         13.5,
                     )
                     .clicked()
@@ -143,7 +145,7 @@ pub fn render_voice_panel(
                     .tab_label(
                         ui,
                         clone_selected,
-                        format!("Của tôi ({})", cloned_profiles.len()),
+                        format!("{} ({})", t.tab_my_voices, cloned_profiles.len()),
                         13.5,
                     )
                     .clicked()
@@ -165,13 +167,13 @@ pub fn render_voice_panel(
             match *active_tab {
                 VoiceTab::Preset => {
                     if preset_voices.is_empty() {
-                        ui.label(RichText::new("Đang nạp danh sách giọng...").color(palette.text_muted));
+                        ui.label(RichText::new(t.loading_presets).color(palette.text_muted));
                     } else {
                         let has_search = !voice_search.is_empty();
                         ui.horizontal(|ui| {
                             ui.add(
                                 TextEdit::singleline(voice_search)
-                                    .hint_text("Tìm giọng...")
+                                    .hint_text(t.hint_search_voice)
                                     .desired_width(
                                         ui.available_width() - if has_search { 28.0 } else { 0.0 },
                                     ),
@@ -185,7 +187,10 @@ pub fn render_voice_panel(
                         ui.horizontal_wrapped(|ui| {
                             for &flt in PRESET_FILTERS {
                                 let active = preset_filter.as_str() == flt;
-                                if palette.pill_label(ui, active, flt).clicked() {
+                                if palette
+                                    .pill_label(ui, active, t.preset_filter_label(flt))
+                                    .clicked()
+                                {
                                     *preset_filter = flt.to_string();
                                 }
                             }
@@ -214,7 +219,7 @@ pub fn render_voice_panel(
                             .show(ui, |ui| {
                                 if filtered.is_empty() {
                                     ui.label(
-                                        RichText::new("Không có giọng phù hợp.")
+                                        RichText::new(t.empty_filtered_voices)
                                             .color(palette.text_muted),
                                     );
                                 } else {
@@ -310,7 +315,7 @@ pub fn render_voice_panel(
                                                                         egui::vec2(28.0, 24.0),
                                                                         true,
                                                                         true,
-                                                                        "Dừng",
+                                                                        t.tip_stop,
                                                                     )
                                                                     .clicked()
                                                                 {
@@ -330,7 +335,7 @@ pub fn render_voice_panel(
                                                                         egui::vec2(28.0, 24.0),
                                                                         false,
                                                                         can_preview,
-                                                                        "Nghe thử",
+                                                                        t.tip_preview,
                                                                     )
                                                                     .clicked()
                                                                 {
@@ -353,13 +358,17 @@ pub fn render_voice_panel(
 
                                 // Collapsible optional review voice downloads (collapsed by default)
                                 egui::CollapsingHeader::new(
-                                    RichText::new("Mẫu Review (5)")
+                                    RichText::new(t.review_samples_header)
                                         .size(12.5)
                                         .color(palette.text_muted),
                                 )
+                                .id_salt("review_samples_header")
                                 .default_open(false)
                                 .show(ui, |ui| {
-                                    for &(tpl_id, tpl_name, tpl_desc) in EDGE_REVIEW_TEMPLATES {
+                                    for &(tpl_id, fallback_name, fallback_desc) in EDGE_REVIEW_TEMPLATES {
+                                        let (loc_name, loc_desc) = t.review_template_label(tpl_id);
+                                        let tpl_name = if loc_name.is_empty() { fallback_name } else { loc_name };
+                                        let tpl_desc = if loc_desc.is_empty() { fallback_desc } else { loc_desc };
                                         let already_saved =
                                             preset_voices.iter().any(|v| v.id == tpl_id);
                                         egui::Frame::new()
@@ -389,14 +398,14 @@ pub fn render_voice_panel(
                                                         |ui| {
                                                             if already_saved {
                                                                 ui.label(
-                                                                    RichText::new("Đã tải")
+                                                                    RichText::new(t.lbl_downloaded)
                                                                         .size(11.5)
                                                                         .color(palette.status_ok),
                                                                 );
                                                             } else if ui
                                                                 .add_enabled(
                                                                     is_engine_ready && !op_locked,
-                                                                    egui::Button::new("Tải").small(),
+                                                                    egui::Button::new(t.btn_download).small(),
                                                                 )
                                                                 .clicked()
                                                             {
@@ -425,9 +434,9 @@ pub fn render_voice_panel(
                                 if ui
                                     .add_enabled(
                                         !is_recording && !op_locked,
-                                        egui::Button::new("+ File").small(),
+                                        egui::Button::new(t.btn_add_file).small(),
                                     )
-                                    .on_hover_text("Chọn video (.mp4, .mov...) hoặc audio (.wav, .mp3, .m4a)")
+                                    .on_hover_text(t.tip_add_file)
                                     .clicked()
                                 {
                                     action = VoicePanelAction::PickReferenceMedia;
@@ -437,7 +446,7 @@ pub fn render_voice_panel(
                                     if ui
                                         .add(
                                             egui::Button::new(
-                                                RichText::new(format!("Dừng ({recording_elapsed:.1}s)"))
+                                                RichText::new(t.stop_recording_label(recording_elapsed))
                                                     .color(Color32::WHITE)
                                                     .strong(),
                                             )
@@ -449,7 +458,7 @@ pub fn render_voice_panel(
                                         action = VoicePanelAction::StopRecording;
                                     }
                                 } else if ui
-                                    .add_enabled(!op_locked, egui::Button::new("Ghi âm").small())
+                                    .add_enabled(!op_locked, egui::Button::new(t.btn_record).small())
                                     .clicked()
                                 {
                                     action = VoicePanelAction::StartRecording;
@@ -458,9 +467,9 @@ pub fn render_voice_panel(
                                 if ui
                                     .add_enabled(
                                         is_engine_ready && !op_locked,
-                                        egui::Button::new("Thư mục").small(),
+                                        egui::Button::new(t.btn_batch_folder).small(),
                                     )
-                                    .on_hover_text("Nhập hàng loạt video/audio từ một thư mục")
+                                    .on_hover_text(t.tip_batch_folder)
                                     .clicked()
                                 {
                                     action = VoicePanelAction::BatchImportFolder;
@@ -469,9 +478,9 @@ pub fn render_voice_panel(
                                 if ui
                                     .add_enabled(
                                         is_engine_ready && !op_locked,
-                                        egui::Button::new("Nhập").small(),
+                                        egui::Button::new(t.btn_import).small(),
                                     )
-                                    .on_hover_text("Nhập gói giọng .json")
+                                    .on_hover_text(t.tip_import_pack)
                                     .clicked()
                                 {
                                     action = VoicePanelAction::ImportVoicePack;
@@ -480,9 +489,9 @@ pub fn render_voice_panel(
                                 if ui
                                     .add_enabled(
                                         !cloned_profiles.is_empty() && !op_locked,
-                                        egui::Button::new("Xuất").small(),
+                                        egui::Button::new(t.btn_export).small(),
                                     )
-                                    .on_hover_text("Xuất thành gói giọng .json")
+                                    .on_hover_text(t.tip_export_pack)
                                     .clicked()
                                 {
                                     action = VoicePanelAction::ExportVoicePack;
@@ -511,7 +520,7 @@ pub fn render_voice_panel(
                                         ui.set_width(ui.available_width());
                                         ui.horizontal(|ui| {
                                             ui.label(
-                                                RichText::new(format!("Mẫu ({:.1}s)", draft.pending_duration_sec))
+                                                RichText::new(t.sample_duration_label(draft.pending_duration_sec))
                                                     .color(palette.status_ok)
                                                     .strong(),
                                             );
@@ -525,7 +534,7 @@ pub fn render_voice_panel(
                                                         egui::vec2(28.0, 24.0),
                                                         true,
                                                         true,
-                                                        "Dừng",
+                                                        t.tip_stop,
                                                     )
                                                     .clicked()
                                                 {
@@ -538,7 +547,7 @@ pub fn render_voice_panel(
                                                     egui::vec2(28.0, 24.0),
                                                     false,
                                                     true,
-                                                    "Nghe thử",
+                                                    t.tip_preview,
                                                 )
                                                 .clicked()
                                             {
@@ -550,7 +559,7 @@ pub fn render_voice_panel(
                                             let max_dur = draft.pending_duration_sec;
                                             ui.add_space(4.0);
                                             ui.horizontal(|ui| {
-                                                ui.label(RichText::new("Từ").size(12.0).color(palette.text_muted));
+                                                ui.label(RichText::new(t.lbl_from).size(12.0).color(palette.text_muted));
                                                 ui.add(
                                                     Slider::new(&mut draft.trim_start, 0.0..=(max_dur - 0.5).max(0.1))
                                                         .step_by(0.1)
@@ -561,7 +570,7 @@ pub fn render_voice_panel(
                                                 }
                                             });
                                             ui.horizontal(|ui| {
-                                                ui.label(RichText::new("Đến").size(12.0).color(palette.text_muted));
+                                                ui.label(RichText::new(t.lbl_to).size(12.0).color(palette.text_muted));
                                                 ui.add(
                                                     Slider::new(&mut draft.trim_end, (draft.trim_start + 0.5).min(max_dur)..=max_dur)
                                                         .step_by(0.1)
@@ -572,24 +581,24 @@ pub fn render_voice_panel(
 
                                         ui.add_space(4.0);
                                         ui.horizontal(|ui| {
-                                            ui.label(RichText::new("Tên").size(12.0).color(palette.text_muted));
+                                            ui.label(RichText::new(t.lbl_name).size(12.0).color(palette.text_muted));
                                             ui.add(
                                                 TextEdit::singleline(&mut draft.voice_name)
-                                                    .hint_text("Tên giọng...")
+                                                    .hint_text(t.hint_voice_name)
                                                     .desired_width(f32::INFINITY),
                                             );
                                         });
                                         ui.add_space(4.0);
                                         ui.horizontal(|ui| {
-                                            ui.label(RichText::new("Loại").size(12.0).color(palette.text_muted));
+                                            ui.label(RichText::new(t.lbl_style).size(12.0).color(palette.text_muted));
                                             egui::ComboBox::from_id_salt("draft_style_combo")
-                                                .selected_text(&draft.style_tag)
+                                                .selected_text(t.style_tag_label(&draft.style_tag))
                                                 .show_ui(ui, |ui| {
                                                     for &tag in STYLE_TAGS {
                                                         ui.selectable_value(
                                                             &mut draft.style_tag,
                                                             tag.to_string(),
-                                                            tag,
+                                                            t.style_tag_label(tag),
                                                         );
                                                     }
                                                 });
@@ -602,7 +611,7 @@ pub fn render_voice_panel(
                                             .add_enabled(
                                                 can_save,
                                                 egui::Button::new(
-                                                    RichText::new("Lưu giọng")
+                                                    RichText::new(t.btn_save_voice)
                                                         .color(if can_save { palette.accent_fg } else { palette.text_muted })
                                                         .strong(),
                                                 )
@@ -623,7 +632,7 @@ pub fn render_voice_panel(
                             // User's saved voices right on top
                             if cloned_profiles.is_empty() {
                                 ui.label(
-                                    RichText::new("Chưa có giọng nào. Bấm “+ File” hoặc “Ghi âm” để thêm giọng mẫu.")
+                                    RichText::new(t.empty_cloned_voices)
                                         .size(12.0)
                                         .color(palette.text_muted),
                                 );
@@ -681,7 +690,7 @@ pub fn render_voice_panel(
                                                                     egui::Label::new(
                                                                         RichText::new(format!(
                                                                             "{} • {:.1}s",
-                                                                            profile.style_tag,
+                                                                            t.style_tag_label(&profile.style_tag),
                                                                             profile.duration_sec,
                                                                         ))
                                                                         .size(11.5)
@@ -704,7 +713,7 @@ pub fn render_voice_panel(
                                                         if ui
                                                             .add_enabled(
                                                                 !op_locked,
-                                                                egui::Button::new("Xóa").small(),
+                                                                egui::Button::new(t.btn_delete).small(),
                                                             )
                                                             .clicked()
                                                         {
@@ -721,7 +730,7 @@ pub fn render_voice_panel(
                                                                         egui::vec2(28.0, 24.0),
                                                                         true,
                                                                         true,
-                                                                        "Dừng",
+                                                                        t.tip_stop,
                                                                     )
                                                                     .clicked()
                                                                 {
@@ -734,7 +743,7 @@ pub fn render_voice_panel(
                                                                     egui::vec2(28.0, 24.0),
                                                                     false,
                                                                     true,
-                                                                    "Nghe thử mẫu",
+                                                                    t.tip_preview_sample,
                                                                 )
                                                                 .clicked()
                                                             {

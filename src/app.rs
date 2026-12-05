@@ -18,15 +18,40 @@ use crate::sidecar::protocol::{PresetVoiceInfo, SidecarCommand, SidecarEvent, Sr
 use crate::srt::{parse_srt, CueFitStatus, SrtCue};
 use crate::storage::voices::{AppSettings, AppStorage, OutputFileEntry, UiSettings, VoiceProfile};
 use crate::ui::editor_panel::{render_editor_panel, EditorAction, EditorMode};
+use crate::ui::i18n::{self, AppLang, Strings};
 use crate::ui::player_bar::{render_player_bar, PlayerAction};
 use crate::ui::settings_window::render_settings_window;
 use crate::ui::theme::{apply_theme, setup_fonts, ThemePalette};
 use crate::ui::voice_panel::{render_voice_panel, CloneDraftState, VoicePanelAction, VoiceTab};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EngineStatus {
+    LoadingAi,
+    LoadingGpu,
+    Switching,
+    InstallingGpu,
+    ReadyGpu,
+    ReadyCpu,
+}
+
+impl EngineStatus {
+    fn label(self, t: &Strings) -> &'static str {
+        match self {
+            Self::LoadingAi => t.status_loading_ai,
+            Self::LoadingGpu => t.status_loading_gpu,
+            Self::Switching => t.status_switching,
+            Self::InstallingGpu => t.status_installing_gpu,
+            Self::ReadyGpu => t.status_gpu,
+            Self::ReadyCpu => t.status_cpu,
+        }
+    }
+}
+
 pub struct SpeakVieApp {
     storage: AppStorage,
     settings: AppSettings,
     palette: ThemePalette,
+    last_window_lang: AppLang,
     settings_open: bool,
 
     sidecar: Option<SidecarClient>,
@@ -41,7 +66,7 @@ pub struct SpeakVieApp {
     has_torch_cuda: bool,
     confirm_install_gpu: bool,
     gpu_install_rx: Option<Receiver<Result<(), String>>>,
-    status_text: String,
+    engine_status: EngineStatus,
     active_device: String,
     gpu_name: Option<String>,
     vram_mb: Option<u64>,
@@ -111,10 +136,18 @@ impl SpeakVieApp {
             }
         };
 
+        let initial_lang = AppLang::from_code(&settings.ui.language);
+        if initial_lang != AppLang::Vi {
+            cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::Title(
+                i18n::strings(initial_lang).window_title.to_string(),
+            ));
+        }
+
         Self {
             storage,
             settings,
             palette,
+            last_window_lang: initial_lang,
             settings_open: false,
             sidecar,
             player: AudioPlayer::new(),
@@ -125,7 +158,7 @@ impl SpeakVieApp {
             has_torch_cuda: false,
             confirm_install_gpu: false,
             gpu_install_rx: None,
-            status_text: "Đang nạp AI...".into(),
+            engine_status: EngineStatus::LoadingAi,
             active_device: "auto".into(),
             gpu_name: None,
             vram_mb: None,
@@ -153,6 +186,10 @@ impl SpeakVieApp {
         }
     }
 
+    fn t(&self) -> &'static Strings {
+        i18n::strings(AppLang::from_code(&self.settings.ui.language))
+    }
+
     fn notify(&mut self, message: impl Into<String>, is_error: bool) {
         self.banner_message = Some((message.into(), is_error, Instant::now()));
     }
@@ -162,6 +199,7 @@ impl SpeakVieApp {
     }
 
     fn open_outputs_folder(&mut self) {
+        let t = self.t();
         let _ = fs::create_dir_all(&self.storage.outputs_dir);
         #[cfg(target_os = "windows")]
         {
@@ -169,17 +207,18 @@ impl SpeakVieApp {
                 .arg(&self.storage.outputs_dir)
                 .spawn()
             {
-                self.notify(format!("Không thể mở thư mục: {err}"), true);
+                self.notify(t.err_open_folder(&err.to_string()), true);
             }
         }
         #[cfg(not(target_os = "windows"))]
         {
             let _ = &self.storage.outputs_dir;
-            self.notify("Chỉ hỗ trợ mở Explorer trên Windows.", true);
+            self.notify(t.err_open_folder_unsupported, true);
         }
     }
 
     fn reveal_output_file(&mut self, path: &Path) {
+        let t = self.t();
         if !path.is_file() {
             self.refresh_output_files();
             self.open_outputs_folder();
@@ -190,7 +229,7 @@ impl SpeakVieApp {
             use std::os::windows::process::CommandExt;
             let raw = format!("/select,\"{}\"", path.display());
             if let Err(err) = Command::new("explorer.exe").raw_arg(&raw).spawn() {
-                self.notify(format!("Không thể mở Explorer: {err}"), true);
+                self.notify(t.err_open_explorer(&err.to_string()), true);
             }
         }
         #[cfg(not(target_os = "windows"))]
@@ -201,6 +240,7 @@ impl SpeakVieApp {
     }
 
     fn poll_sidecar_events(&mut self) {
+        let t = self.t();
         let mut events = Vec::new();
         if let Some(ref client) = self.sidecar {
             while let Ok(ev) = client.events_rx.try_recv() {
@@ -211,7 +251,7 @@ impl SpeakVieApp {
         for ev in events {
             match ev {
                 SidecarEvent::Status { .. } => {
-                    self.status_text = "Đang nạp AI...".into();
+                    self.engine_status = EngineStatus::LoadingAi;
                 }
                 SidecarEvent::Ready {
                     device,
@@ -239,10 +279,10 @@ impl SpeakVieApp {
                             self.preset_voices.first().map(|v| v.id.clone());
                         self.storage.save_settings(&self.settings);
                     }
-                    self.status_text = if device == "cuda" {
-                        "GPU".into()
+                    self.engine_status = if device == "cuda" {
+                        EngineStatus::ReadyGpu
                     } else {
-                        "CPU".into()
+                        EngineStatus::ReadyCpu
                     };
                 }
                 SidecarEvent::Progress {
@@ -270,7 +310,7 @@ impl SpeakVieApp {
                         self.raw_wav_path = Some(raw);
                         self.process_and_load_audio(true);
                         self.refresh_output_files();
-                        self.notify(format!("Xong ({chunks_count} đoạn)."), false);
+                        self.notify(t.msg_done_chunks(chunks_count), false);
                     }
                 }
                 SidecarEvent::SrtDone {
@@ -305,14 +345,7 @@ impl SpeakVieApp {
                                     .iter()
                                     .filter(|r| r.status == "overflowed")
                                     .count();
-                                if overflowed > 0 {
-                                    self.notify(
-                                        format!("Xong SRT ({duration_sec:.1}s, {overflowed} câu tràn)."),
-                                        false,
-                                    );
-                                } else {
-                                    self.notify(format!("Xong SRT ({duration_sec:.1}s)."), false);
-                                }
+                                self.notify(t.msg_done_srt(duration_sec, overflowed), false);
                             }
                             Err(err) => self.notify(err, true),
                         }
@@ -322,7 +355,7 @@ impl SpeakVieApp {
                     self.previewing_voice_id = None;
                     let p = PathBuf::from(&wav_path);
                     match self.player.load(&p, true) {
-                        Ok(()) => self.notify(format!("Đang phát: {voice_id}"), false),
+                        Ok(()) => self.notify(t.msg_playing_voice(&voice_id), false),
                         Err(err) => self.notify(err, true),
                     }
                 }
@@ -350,7 +383,7 @@ impl SpeakVieApp {
                         self.settings.last_voice_mode = "preset".into();
                         self.voice_tab = VoiceTab::Preset;
                         self.storage.save_settings(&self.settings);
-                        self.notify(format!("Đã tải vào Có sẵn: {}", voice.name), false);
+                        self.notify(t.msg_added_preset(&voice.name), false);
                     } else {
                         let profile = VoiceProfile {
                             id: voice.id.clone(),
@@ -370,7 +403,7 @@ impl SpeakVieApp {
                         } else {
                             self.settings.last_cloned_voice_id = Some(voice.id);
                             self.storage.save_settings(&self.settings);
-                            self.notify(format!("Đã lưu giọng “{}”.", voice.name), false);
+                            self.notify(t.msg_saved_voice(&voice.name), false);
                         }
                     }
                 }
@@ -393,17 +426,17 @@ impl SpeakVieApp {
                         self.settings.last_cloned_voice_id = Some(v.id);
                     }
                     self.storage.save_settings(&self.settings);
-                    self.notify(format!("Đã nhập {count} giọng."), false);
+                    self.notify(t.msg_imported_voices(count), false);
                 }
                 SidecarEvent::PackExported { output_path, count } => {
                     self.busy_voice_op = None;
-                    self.notify(format!("Đã xuất {count} giọng: {output_path}"), false);
+                    self.notify(t.msg_exported_pack(count, &output_path), false);
                 }
                 SidecarEvent::Cancelled { job_id } => {
                     if self.active_job_id.as_deref() == Some(&job_id) {
                         self.is_synthesizing = false;
                         self.synth_progress = None;
-                        self.notify("Đã hủy.", false);
+                        self.notify(t.msg_cancelled, false);
                     }
                 }
                 SidecarEvent::Error { job_id, message } => {
@@ -444,6 +477,7 @@ impl SpeakVieApp {
     }
 
     fn resolve_selected_voice(&mut self) -> Option<(String, Option<String>, Option<String>, Option<String>)> {
+        let t = self.t();
         match self.voice_tab {
             VoiceTab::Preset => {
                 let vid = self
@@ -452,18 +486,18 @@ impl SpeakVieApp {
                     .clone()
                     .or_else(|| self.preset_voices.first().map(|v| v.id.clone()));
                 if vid.is_none() {
-                    self.notify("Chưa chọn giọng đọc.", true);
+                    self.notify(t.err_no_voice_selected, true);
                     return None;
                 }
                 Some(("preset".to_string(), vid, None, None))
             }
             VoiceTab::Clone => {
                 let Some(ref cid) = self.settings.last_cloned_voice_id else {
-                    self.notify("Chưa chọn giọng trong mục Của tôi.", true);
+                    self.notify(t.err_no_clone_selected, true);
                     return None;
                 };
                 let Some(profile) = self.cloned_profiles.iter().find(|p| &p.id == cid) else {
-                    self.notify("Không tìm thấy giọng đã chọn.", true);
+                    self.notify(t.err_clone_not_found, true);
                     return None;
                 };
                 let voice_id = if profile.enrolled {
@@ -482,9 +516,10 @@ impl SpeakVieApp {
     }
 
     fn start_synthesis(&mut self) {
+        let t = self.t();
         let text = self.input_text.trim().to_string();
         if text.is_empty() {
-            self.notify("Vui lòng nhập văn bản.", true);
+            self.notify(t.err_empty_text, true);
             return;
         }
 
@@ -493,7 +528,7 @@ impl SpeakVieApp {
         };
 
         let Some(ref sidecar) = self.sidecar else {
-            self.notify("AI sidecar chưa chạy.", true);
+            self.notify(t.err_sidecar_not_running, true);
             return;
         };
 
@@ -523,13 +558,14 @@ impl SpeakVieApp {
         self.player.stop();
         self.active_job_id = Some(job_id);
         self.is_synthesizing = true;
-        self.synth_progress = Some((0, 1, "Đang xử lý...".into()));
+        self.synth_progress = Some((0, 1, t.msg_processing.into()));
         self.banner_message = None;
     }
 
     fn start_srt_synthesis(&mut self) {
+        let t = self.t();
         if self.srt_cues.is_empty() {
-            self.notify("Chưa có phụ đề .srt.", true);
+            self.notify(t.err_no_srt, true);
             return;
         }
 
@@ -538,7 +574,7 @@ impl SpeakVieApp {
         };
 
         let Some(ref sidecar) = self.sidecar else {
-            self.notify("AI sidecar chưa chạy.", true);
+            self.notify(t.err_sidecar_not_running, true);
             return;
         };
 
@@ -580,17 +616,18 @@ impl SpeakVieApp {
         self.player.stop();
         self.active_job_id = Some(job_id);
         self.is_synthesizing = true;
-        self.synth_progress = Some((0, self.srt_cues.len(), "Đang xử lý SRT...".into()));
+        self.synth_progress = Some((0, self.srt_cues.len(), t.msg_processing_srt.into()));
         self.banner_message = None;
     }
 
     fn handle_voice_action(&mut self, action: VoicePanelAction) {
+        let t = self.t();
         match action {
             VoicePanelAction::None => {}
             VoicePanelAction::PickReferenceMedia => {
                 if let Some(path) = rfd::FileDialog::new()
                     .add_filter(
-                        "Video & Âm thanh",
+                        t.filter_media_label,
                         &["mp4", "mov", "mkv", "webm", "avi", "wav", "mp3", "m4a", "ogg", "flac"],
                     )
                     .pick_file()
@@ -601,7 +638,7 @@ impl SpeakVieApp {
                             let default_name = path
                                 .file_stem()
                                 .and_then(|s| s.to_str())
-                                .unwrap_or("Giọng mới")
+                                .unwrap_or(t.default_new_voice_name)
                                 .to_string();
                             let ext = path
                                 .extension()
@@ -619,7 +656,7 @@ impl SpeakVieApp {
                             if self.clone_draft.voice_name.trim().is_empty() {
                                 self.clone_draft.voice_name = default_name;
                             }
-                            self.notify(format!("Đã nạp mẫu ({dur:.1}s)."), false);
+                            self.notify(t.msg_loaded_sample(dur), false);
                         }
                         Err(err) => self.notify(err, true),
                     }
@@ -630,7 +667,7 @@ impl SpeakVieApp {
                 match self.recorder.start(&rec_path) {
                     Ok(()) => {
                         self.recording_temp_wav = Some(rec_path);
-                        self.notify("Đang ghi âm...", false);
+                        self.notify(t.msg_recording, false);
                     }
                     Err(err) => self.notify(err, true),
                 }
@@ -649,10 +686,13 @@ impl SpeakVieApp {
                             self.clone_draft.trim_end = dur.min(8.0);
                             self.clone_draft.source_label = "mic".into();
                             if self.clone_draft.voice_name.trim().is_empty() {
-                                self.clone_draft.voice_name =
-                                    format!("Ghi âm {}", Local::now().format("%H:%M"));
+                                self.clone_draft.voice_name = format!(
+                                    "{} {}",
+                                    t.default_recording_prefix,
+                                    Local::now().format("%H:%M")
+                                );
                             }
-                            self.notify(format!("Đã ghi xong ({dur:.1}s)."), false);
+                            self.notify(t.msg_recorded_sample(dur), false);
                         }
                         Err(err) => self.notify(err, true),
                     }
@@ -705,7 +745,7 @@ impl SpeakVieApp {
                             let source_label = self.clone_draft.source_label.clone();
                             self.clone_draft = CloneDraftState::default();
                             if let Some(ref client) = self.sidecar {
-                                self.busy_voice_op = Some(format!("Đang lưu: {name}..."));
+                                self.busy_voice_op = Some(t.msg_saving_voice(&name));
                                 let _ = client.send(&SidecarCommand::EnrollVoice {
                                     voice_id,
                                     name,
@@ -723,7 +763,7 @@ impl SpeakVieApp {
             VoicePanelAction::PullEdgeVoice(template_id) => {
                 if let Some(ref client) = self.sidecar {
                     let out_wav = self.storage.voices_dir.join(format!("{template_id}.wav"));
-                    self.busy_voice_op = Some(format!("Đang tải {template_id}..."));
+                    self.busy_voice_op = Some(t.msg_downloading_template(&template_id));
                     if let Err(err) = client.send(&SidecarCommand::PullEdgeVoice {
                         template_id,
                         output_wav: out_wav.to_string_lossy().to_string(),
@@ -736,7 +776,7 @@ impl SpeakVieApp {
             VoicePanelAction::BatchImportFolder => {
                 if let Some(folder) = rfd::FileDialog::new().pick_folder() {
                     if let Some(ref client) = self.sidecar {
-                        self.busy_voice_op = Some("Đang nhập thư mục...".into());
+                        self.busy_voice_op = Some(t.msg_importing_folder.into());
                         if let Err(err) = client.send(&SidecarCommand::BatchImportFolder {
                             folder_path: folder.to_string_lossy().to_string(),
                             voices_dir: self.storage.voices_dir.to_string_lossy().to_string(),
@@ -754,7 +794,7 @@ impl SpeakVieApp {
                     .pick_file()
                 {
                     if let Some(ref client) = self.sidecar {
-                        self.busy_voice_op = Some("Đang nhập gói .json...".into());
+                        self.busy_voice_op = Some(t.msg_importing_pack.into());
                         if let Err(err) = client.send(&SidecarCommand::ImportVoicePack {
                             pack_path: pack.to_string_lossy().to_string(),
                         }) {
@@ -772,7 +812,7 @@ impl SpeakVieApp {
                     .save_file()
                 {
                     if let Some(ref client) = self.sidecar {
-                        self.busy_voice_op = Some("Đang xuất gói .json...".into());
+                        self.busy_voice_op = Some(t.msg_exporting_pack.into());
                         if let Err(err) = client.send(&SidecarCommand::ExportVoicePack {
                             output_path: dst.to_string_lossy().to_string(),
                         }) {
@@ -786,7 +826,7 @@ impl SpeakVieApp {
                 let cache_wav = self.storage.preview_wav_path(&voice_id);
                 if cache_wav.is_file() {
                     match self.player.load(&cache_wav, true) {
-                        Ok(()) => self.notify(format!("Đang phát: {voice_id}"), false),
+                        Ok(()) => self.notify(t.msg_playing_voice(&voice_id), false),
                         Err(err) => self.notify(err, true),
                     }
                 } else if self.is_ready && !self.is_synthesizing && self.previewing_voice_id.is_none() {
@@ -831,7 +871,7 @@ impl SpeakVieApp {
                             self.cloned_profiles.first().map(|p| p.id.clone());
                         self.storage.save_settings(&self.settings);
                     }
-                    self.notify("Đã xóa giọng.", false);
+                    self.notify(t.msg_voice_deleted, false);
                 }
             }
         }
@@ -845,24 +885,25 @@ impl eframe::App for SpeakVieApp {
         if let Some(rx) = &self.gpu_install_rx {
             if let Ok(res) = rx.try_recv() {
                 self.gpu_install_rx = None;
+                let t = self.t();
                 match res {
                     Ok(()) => {
                         self.settings.device_mode = "cuda".into();
                         self.storage.save_settings(&self.settings);
-                        self.status_text = "Đang nạp GPU...".into();
+                        self.engine_status = EngineStatus::LoadingGpu;
                         match SidecarClient::spawn(Some(ctx.clone()), &self.storage.data_dir) {
                             Ok(client) => {
                                 let _ = client.send(&SidecarCommand::Init {
                                     device: "cuda".into(),
                                 });
                                 self.sidecar = Some(client);
-                                self.notify("Đã cài hỗ trợ GPU CUDA, đang nạp lại AI...", false);
+                                self.notify(t.msg_gpu_installed, false);
                             }
                             Err(err) => self.notify(err, true),
                         }
                     }
                     Err(err) => {
-                        self.status_text = "Đang nạp AI...".into();
+                        self.engine_status = EngineStatus::LoadingAi;
                         if let Ok(client) =
                             SidecarClient::spawn(Some(ctx.clone()), &self.storage.data_dir)
                         {
@@ -904,6 +945,7 @@ impl eframe::App for SpeakVieApp {
             .join("install_gpu.bat")
             .is_file();
 
+        let t_settings = self.t();
         // Render Settings modal when open
         let settings_act = render_settings_window(
             ctx,
@@ -917,6 +959,7 @@ impl eframe::App for SpeakVieApp {
             &mut self.confirm_install_gpu,
             self.gpu_name.as_deref(),
             &self.palette,
+            t_settings,
         );
         if settings_act.reset_ui {
             self.settings.ui = UiSettings::default();
@@ -925,12 +968,20 @@ impl eframe::App for SpeakVieApp {
             self.palette = apply_theme(ctx, &self.settings.ui);
             self.storage.save_settings(&self.settings);
         }
+
+        let lang = AppLang::from_code(&self.settings.ui.language);
+        let t = i18n::strings(lang);
+        if lang != self.last_window_lang {
+            self.last_window_lang = lang;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(t.window_title.to_string()));
+        }
+
         if let Some(new_dev) = settings_act.device_changed {
             self.settings.device_mode = new_dev.clone();
             self.storage.save_settings(&self.settings);
             if let Some(ref client) = self.sidecar {
                 self.is_ready = false;
-                self.status_text = "Đang chuyển...".into();
+                self.engine_status = EngineStatus::Switching;
                 let _ = client.send(&SidecarCommand::SwitchDevice { device: new_dev });
             }
         }
@@ -939,7 +990,7 @@ impl eframe::App for SpeakVieApp {
                 client.shutdown();
             }
             self.is_ready = false;
-            self.status_text = "Đang cài GPU...".into();
+            self.engine_status = EngineStatus::InstallingGpu;
             let (tx, rx) = mpsc::channel();
             self.gpu_install_rx = Some(rx);
             let root = find_project_root();
@@ -951,11 +1002,8 @@ impl eframe::App for SpeakVieApp {
                     .status()
                 {
                     Ok(st) if st.success() => Ok(()),
-                    Ok(st) => Err(format!(
-                        "Cài hỗ trợ GPU thất bại (mã lỗi: {:?}).",
-                        st.code()
-                    )),
-                    Err(err) => Err(format!("Không thể chạy script cài GPU: {err}")),
+                    Ok(st) => Err(t.err_gpu_install_code(st.code())),
+                    Err(err) => Err(t.err_gpu_install_spawn(&err.to_string())),
                 };
                 let _ = tx.send(outcome);
                 ctx_clone.request_repaint();
@@ -982,7 +1030,7 @@ impl eframe::App for SpeakVieApp {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if self
                             .palette
-                            .tab_label(ui, self.settings_open, "Cài đặt", 12.5)
+                            .tab_label(ui, self.settings_open, t.nav_settings, 12.5)
                             .clicked()
                         {
                             self.settings_open = !self.settings_open;
@@ -995,14 +1043,9 @@ impl eframe::App for SpeakVieApp {
                         } else {
                             self.palette.status_warn
                         };
-                        let hw_tip = match (&self.gpu_name, self.vram_mb) {
-                            (Some(name), Some(vram)) => {
-                                format!("Chạy Offline • {name} ({vram} MB VRAM)")
-                            }
-                            _ => "Chạy Offline trên máy".to_string(),
-                        };
+                        let hw_tip = t.hw_tip(self.gpu_name.as_deref(), self.vram_mb);
                         ui.label(
-                            RichText::new(format!("• {}", self.status_text))
+                            RichText::new(format!("• {}", self.engine_status.label(t)))
                                 .size(12.0)
                                 .color(status_color),
                         )
@@ -1015,7 +1058,7 @@ impl eframe::App for SpeakVieApp {
         egui::TopBottomPanel::bottom("player_bar_panel")
             .frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(12, 8)))
             .show(ctx, |ui| {
-                let player_action = render_player_bar(ui, &mut self.player, &self.palette);
+                let player_action = render_player_bar(ui, &mut self.player, &self.palette, t);
                 if let PlayerAction::Export(fmt) = player_action {
                     if let Some(ref src) = self.processed_wav_path {
                         let (ext, label) = match fmt {
@@ -1030,7 +1073,9 @@ impl eframe::App for SpeakVieApp {
                             .save_file()
                         {
                             match export_audio(src, &dst, fmt) {
-                                Ok(()) => self.notify(format!("Đã xuất: {}", dst.display()), false),
+                                Ok(()) => {
+                                    self.notify(t.msg_exported_audio(dst.display()), false)
+                                }
                                 Err(err) => self.notify(err, true),
                             }
                         }
@@ -1087,6 +1132,7 @@ impl eframe::App for SpeakVieApp {
                     self.previewing_voice_id.as_deref(),
                     self.player.current_path.as_deref(),
                     self.player.is_playing(),
+                    t,
                 );
                 self.handle_voice_action(voice_action);
             });
@@ -1145,7 +1191,7 @@ impl eframe::App for SpeakVieApp {
 
                 if !self.has_ffmpeg {
                     ui.label(
-                        RichText::new("Thiếu FFmpeg trong PATH — không thể chỉnh tốc độ/cao độ hoặc xuất MP3.")
+                        RichText::new(t.warn_no_ffmpeg)
                             .size(12.0)
                             .color(self.palette.status_warn),
                     );
@@ -1179,6 +1225,7 @@ impl eframe::App for SpeakVieApp {
                     self.player.current_path.as_deref(),
                     player_pos_ms,
                     self.player.is_playing(),
+                    t,
                 );
 
                 match action {
@@ -1186,13 +1233,13 @@ impl eframe::App for SpeakVieApp {
                     EditorAction::ClearText => self.input_text.clear(),
                     EditorAction::ImportTxt => {
                         if let Some(path) = rfd::FileDialog::new()
-                            .add_filter("Văn bản", &["txt"])
+                            .add_filter(t.filter_text_label, &["txt"])
                             .pick_file()
                         {
                             match fs::read_to_string(&path) {
                                 Ok(content) => self.input_text = content,
                                 Err(err) => {
-                                    self.notify(format!("Lỗi đọc .txt (UTF-8): {err}"), true);
+                                    self.notify(t.err_read_txt(&err.to_string()), true);
                                 }
                             }
                         }
@@ -1200,7 +1247,7 @@ impl eframe::App for SpeakVieApp {
                     EditorAction::Generate => self.start_synthesis(),
                     EditorAction::ImportSrt => {
                         if let Some(path) = rfd::FileDialog::new()
-                            .add_filter("Phụ đề SRT", &["srt"])
+                            .add_filter(t.filter_srt_label, &["srt"])
                             .pick_file()
                         {
                             match fs::read_to_string(&path) {
@@ -1215,12 +1262,12 @@ impl eframe::App for SpeakVieApp {
                                         self.srt_cues = cues;
                                         self.srt_file_name = Some(name.clone());
                                         self.editor_mode = EditorMode::Srt;
-                                        self.notify(format!("Đã mở {name} ({count} câu)."), false);
+                                        self.notify(t.msg_opened_srt(&name, count), false);
                                     }
                                     Err(err) => self.notify(err, true),
                                 },
                                 Err(err) => {
-                                    self.notify(format!("Lỗi đọc .srt (UTF-8): {err}"), true);
+                                    self.notify(t.err_read_srt(&err.to_string()), true);
                                 }
                             }
                         }
@@ -1261,7 +1308,7 @@ impl eframe::App for SpeakVieApp {
                     EditorAction::PlayOutputFile(path) => {
                         if !path.is_file() {
                             self.refresh_output_files();
-                            self.notify("File không còn tồn tại.", true);
+                            self.notify(t.err_file_missing, true);
                         } else if self.player.current_path.as_deref() == Some(path.as_path()) {
                             self.player.toggle();
                         } else {
@@ -1291,7 +1338,7 @@ impl eframe::App for SpeakVieApp {
                         match self.storage.delete_output_file(&path) {
                             Ok(()) => {
                                 self.refresh_output_files();
-                                self.notify("Đã xóa file.", false);
+                                self.notify(t.msg_file_deleted, false);
                             }
                             Err(err) => {
                                 self.refresh_output_files();
@@ -1325,7 +1372,7 @@ impl eframe::App for SpeakVieApp {
                         match self.storage.clear_output_files() {
                             Ok(count) => {
                                 self.refresh_output_files();
-                                self.notify(format!("Đã xóa {count} file."), false);
+                                self.notify(t.msg_deleted_files(count), false);
                             }
                             Err(err) => {
                                 self.refresh_output_files();

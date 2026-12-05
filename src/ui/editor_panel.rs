@@ -4,6 +4,7 @@ use egui::{Color32, FontId, ProgressBar, RichText, ScrollArea, Slider, TextEdit,
 
 use crate::srt::{format_ms, CueFitStatus, SrtCue};
 use crate::storage::voices::{format_duration_short, format_file_size, OutputFileEntry};
+use crate::ui::i18n::Strings;
 use crate::ui::theme::{MediaIcon, ThemePalette};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,6 +56,7 @@ pub fn render_editor_panel(
     current_playing_path: Option<&Path>,
     player_pos_ms: u64,
     is_playing: bool,
+    t: &Strings,
 ) -> EditorAction {
     let mut action = EditorAction::None;
 
@@ -65,7 +67,7 @@ pub fn render_editor_panel(
             // Top Mode Tabs + Minimal Toolbar
             ui.horizontal(|ui| {
                 if palette
-                    .tab_label(ui, *mode == EditorMode::PlainText, "Văn bản", 13.5)
+                    .tab_label(ui, *mode == EditorMode::PlainText, t.tab_text, 13.5)
                     .clicked()
                     && !is_synthesizing
                 {
@@ -73,9 +75,9 @@ pub fn render_editor_panel(
                 }
 
                 let srt_label = if srt_cues.is_empty() {
-                    "SRT".to_string()
+                    t.tab_srt.to_string()
                 } else {
-                    format!("SRT ({})", srt_cues.len())
+                    format!("{} ({})", t.tab_srt, srt_cues.len())
                 };
                 if palette
                     .tab_label(ui, *mode == EditorMode::Srt, srt_label, 13.5)
@@ -86,9 +88,9 @@ pub fn render_editor_panel(
                 }
 
                 let outputs_label = if output_files.is_empty() {
-                    "File đã tạo".to_string()
+                    t.tab_outputs.to_string()
                 } else {
-                    format!("File đã tạo ({})", output_files.len())
+                    format!("{} ({})", t.tab_outputs, output_files.len())
                 };
                 if palette
                     .tab_label(ui, *mode == EditorMode::Outputs, outputs_label, 13.5)
@@ -106,7 +108,7 @@ pub fn render_editor_panel(
                         let char_count = text.chars().count();
                         let word_count = text.split_whitespace().count();
                         ui.label(
-                            RichText::new(format!("{word_count} từ  •  {char_count} ký tự"))
+                            RichText::new(t.text_stats(word_count, char_count))
                                 .size(12.0)
                                 .color(palette.text_muted),
                         );
@@ -115,14 +117,14 @@ pub fn render_editor_panel(
                             if ui
                                 .add_enabled(
                                     !is_synthesizing && !text.is_empty(),
-                                    egui::Button::new("Xóa").small(),
+                                    egui::Button::new(t.btn_clear).small(),
                                 )
                                 .clicked()
                             {
                                 action = EditorAction::ClearText;
                             }
                             if ui
-                                .add_enabled(!is_synthesizing, egui::Button::new("Mở .txt").small())
+                                .add_enabled(!is_synthesizing, egui::Button::new(t.btn_open_txt).small())
                                 .clicked()
                             {
                                 action = EditorAction::ImportTxt;
@@ -137,14 +139,7 @@ pub fn render_editor_panel(
                                 .filter(|c| c.status == CueFitStatus::Overflowed)
                                 .count();
                             let file_title = srt_file_name.unwrap_or("subtitles.srt");
-                            let info = if overflow_count > 0 {
-                                format!(
-                                    "{file_title}  •  {}  •  {overflow_count} tràn",
-                                    format_ms(total_ms)
-                                )
-                            } else {
-                                format!("{file_title}  •  {}", format_ms(total_ms))
-                            };
+                            let info = t.srt_summary(file_title, &format_ms(total_ms), overflow_count);
                             ui.label(RichText::new(info).size(12.0).color(if overflow_count > 0 {
                                 palette.status_warn
                             } else {
@@ -156,14 +151,14 @@ pub fn render_editor_panel(
                             if ui
                                 .add_enabled(
                                     !is_synthesizing && !srt_cues.is_empty(),
-                                    egui::Button::new("Xóa").small(),
+                                    egui::Button::new(t.btn_clear).small(),
                                 )
                                 .clicked()
                             {
                                 action = EditorAction::ClearSrt;
                             }
                             if ui
-                                .add_enabled(!is_synthesizing, egui::Button::new("Mở .srt").small())
+                                .add_enabled(!is_synthesizing, egui::Button::new(t.btn_open_srt).small())
                                 .clicked()
                             {
                                 action = EditorAction::ImportSrt;
@@ -173,11 +168,9 @@ pub fn render_editor_panel(
                     EditorMode::Outputs => {
                         let total_bytes: u64 = output_files.iter().map(|f| f.size_bytes).sum();
                         ui.label(
-                            RichText::new(format!(
-                                "{} file  •  {}",
-                                output_files.len(),
-                                format_file_size(total_bytes)
-                            ))
+                            RichText::new(
+                                t.outputs_summary(output_files.len(), &format_file_size(total_bytes)),
+                            )
                             .size(12.0)
                             .color(palette.text_muted),
                         );
@@ -189,7 +182,7 @@ pub fn render_editor_panel(
                                         .add_enabled(
                                             !is_synthesizing,
                                             egui::Button::new(
-                                                RichText::new("Xác nhận xóa?")
+                                                RichText::new(t.btn_confirm_delete_all)
                                                     .color(palette.status_err)
                                                     .strong(),
                                             )
@@ -200,23 +193,23 @@ pub fn render_editor_panel(
                                         *confirm_clear_outputs = false;
                                         action = EditorAction::ClearAllOutputs;
                                     }
-                                    if ui.small_button("Hủy").clicked() {
+                                    if ui.small_button(t.btn_cancel).clicked() {
                                         *confirm_clear_outputs = false;
                                     }
                                 } else if ui
                                     .add_enabled(
                                         !is_synthesizing,
-                                        egui::Button::new("Xóa tất cả").small(),
+                                        egui::Button::new(t.btn_clear_all).small(),
                                     )
                                     .clicked()
                                 {
                                     *confirm_clear_outputs = true;
                                 }
                             }
-                            if ui.small_button("Làm mới").clicked() {
+                            if ui.small_button(t.btn_refresh).clicked() {
                                 action = EditorAction::RefreshOutputs;
                             }
-                            if ui.small_button("Mở thư mục").clicked() {
+                            if ui.small_button(t.btn_open_folder).clicked() {
                                 action = EditorAction::OpenOutputsFolder;
                             }
                         });
@@ -246,7 +239,7 @@ pub fn render_editor_panel(
                                         .desired_width(f32::INFINITY)
                                         .desired_rows(14)
                                         .frame(false)
-                                        .hint_text("Nhập văn bản..."),
+                                        .hint_text(t.hint_enter_text),
                                 );
                             });
                     });
@@ -258,7 +251,7 @@ pub fn render_editor_panel(
                         .num_columns(7)
                         .spacing([10.0, 5.0])
                         .show(ui, |ui| {
-                            ui.label(RichText::new("Tốc độ").size(12.5).color(palette.text_muted));
+                            ui.label(RichText::new(t.lbl_speed).size(12.5).color(palette.text_muted));
                             ui.add(Slider::new(speed, 0.5..=2.0).step_by(0.05).show_value(false));
                             ui.label(
                                 RichText::new(format!("{:.2}x", *speed))
@@ -267,7 +260,7 @@ pub fn render_editor_panel(
                                     .color(palette.text_primary),
                             );
 
-                            ui.label(RichText::new("Cao độ").size(12.5).color(palette.text_muted));
+                            ui.label(RichText::new(t.lbl_pitch).size(12.5).color(palette.text_muted));
                             ui.add(
                                 Slider::new(pitch_semitones, -6.0..=6.0)
                                     .step_by(0.5)
@@ -280,7 +273,7 @@ pub fn render_editor_panel(
                                     .color(palette.text_primary),
                             );
 
-                            if ui.small_button("Đặt lại").clicked() {
+                            if ui.small_button(t.btn_reset).clicked() {
                                 *speed = 1.0;
                                 *pitch_semitones = 0.0;
                                 *sentence_pause_ms = 250;
@@ -288,7 +281,11 @@ pub fn render_editor_panel(
                             }
                             ui.end_row();
 
-                            ui.label(RichText::new("Nghỉ câu").size(12.5).color(palette.text_muted));
+                            ui.label(
+                                RichText::new(t.lbl_sentence_pause)
+                                    .size(12.5)
+                                    .color(palette.text_muted),
+                            );
                             ui.add(
                                 Slider::new(sentence_pause_ms, 100..=800)
                                     .step_by(50.0)
@@ -301,7 +298,11 @@ pub fn render_editor_panel(
                                     .color(palette.text_muted),
                             );
 
-                            ui.label(RichText::new("Nghỉ đoạn").size(12.5).color(palette.text_muted));
+                            ui.label(
+                                RichText::new(t.lbl_paragraph_pause)
+                                    .size(12.5)
+                                    .color(palette.text_muted),
+                            );
                             ui.add(
                                 Slider::new(paragraph_pause_ms, 200..=1200)
                                     .step_by(50.0)
@@ -322,7 +323,7 @@ pub fn render_editor_panel(
                     ui.horizontal(|ui| {
                         if is_synthesizing {
                             let cancel_btn = egui::Button::new(
-                                RichText::new("Hủy").strong().color(Color32::WHITE),
+                                RichText::new(t.btn_cancel).strong().color(Color32::WHITE),
                             )
                             .fill(palette.status_err)
                             .min_size(egui::vec2(100.0, 34.0));
@@ -332,7 +333,7 @@ pub fn render_editor_panel(
                         } else {
                             let can_gen = is_ready && !text.trim().is_empty();
                             let gen_btn = egui::Button::new(
-                                RichText::new("Tạo giọng")
+                                RichText::new(t.btn_generate)
                                     .size(14.0)
                                     .strong()
                                     .color(if can_gen { palette.accent_fg } else { palette.text_muted }),
@@ -345,7 +346,8 @@ pub fn render_editor_panel(
 
                             if has_raw_wav {
                                 let apply_btn =
-                                    egui::Button::new("Áp dụng tốc độ/cao độ").min_size(egui::vec2(160.0, 34.0));
+                                    egui::Button::new(t.btn_reapply_speed_pitch)
+                                        .min_size(egui::vec2(160.0, 34.0));
                                 if ui.add(apply_btn).clicked() {
                                     action = EditorAction::ReapplySpeedPitch;
                                 }
@@ -369,7 +371,7 @@ pub fn render_editor_panel(
                                         .add_enabled(
                                             !is_synthesizing,
                                             egui::Button::new(
-                                                RichText::new("Chọn file .srt")
+                                                RichText::new(t.btn_pick_srt)
                                                     .size(14.0)
                                                     .strong()
                                                     .color(palette.accent_fg),
@@ -462,7 +464,7 @@ pub fn render_editor_panel(
                                                                     palette.text_muted,
                                                                 ),
                                                                 CueFitStatus::Exact => {
-                                                                    ("Khớp".to_string(), palette.status_ok)
+                                                                    (t.cue_exact.to_string(), palette.status_ok)
                                                                 }
                                                                 CueFitStatus::Compressed => (
                                                                     format!(
@@ -472,7 +474,7 @@ pub fn render_editor_panel(
                                                                     palette.accent,
                                                                 ),
                                                                 CueFitStatus::Overflowed => {
-                                                                    ("Tràn".to_string(), palette.status_err)
+                                                                    (t.cue_overflow.to_string(), palette.status_err)
                                                                 }
                                                             };
                                                             ui.label(
@@ -497,7 +499,7 @@ pub fn render_editor_panel(
                         .num_columns(10)
                         .spacing([8.0, 5.0])
                         .show(ui, |ui| {
-                            ui.label(RichText::new("Tốc độ").size(12.5).color(palette.text_muted));
+                            ui.label(RichText::new(t.lbl_speed).size(12.5).color(palette.text_muted));
                             ui.add(Slider::new(speed, 0.8..=1.4).step_by(0.05).show_value(false));
                             ui.label(
                                 RichText::new(format!("{:.2}x", *speed))
@@ -506,7 +508,7 @@ pub fn render_editor_panel(
                                     .color(palette.text_primary),
                             );
 
-                            ui.label(RichText::new("Cao độ").size(12.5).color(palette.text_muted));
+                            ui.label(RichText::new(t.lbl_pitch).size(12.5).color(palette.text_muted));
                             ui.add(
                                 Slider::new(pitch_semitones, -6.0..=6.0)
                                     .step_by(0.5)
@@ -519,7 +521,11 @@ pub fn render_editor_panel(
                                     .color(palette.text_primary),
                             );
 
-                            ui.label(RichText::new("Nén tối đa").size(12.5).color(palette.text_muted));
+                            ui.label(
+                                RichText::new(t.lbl_max_srt_speed)
+                                    .size(12.5)
+                                    .color(palette.text_muted),
+                            );
                             ui.add(
                                 Slider::new(max_auto_speed, 1.2..=1.8)
                                     .step_by(0.05)
@@ -532,7 +538,7 @@ pub fn render_editor_panel(
                                     .color(palette.text_primary),
                             );
 
-                            if ui.small_button("Đặt lại").clicked() {
+                            if ui.small_button(t.btn_reset).clicked() {
                                 *speed = 1.0;
                                 *pitch_semitones = 0.0;
                                 *max_auto_speed = 1.5;
@@ -545,7 +551,7 @@ pub fn render_editor_panel(
                     ui.horizontal(|ui| {
                         if is_synthesizing {
                             let cancel_btn = egui::Button::new(
-                                RichText::new("Hủy").strong().color(Color32::WHITE),
+                                RichText::new(t.btn_cancel).strong().color(Color32::WHITE),
                             )
                             .fill(palette.status_err)
                             .min_size(egui::vec2(100.0, 34.0));
@@ -555,7 +561,7 @@ pub fn render_editor_panel(
                         } else {
                             let can_gen = is_ready && !srt_cues.is_empty();
                             let gen_btn = egui::Button::new(
-                                RichText::new("Tạo theo SRT")
+                                RichText::new(t.btn_generate_srt)
                                     .size(14.0)
                                     .strong()
                                     .color(if can_gen { palette.accent_fg } else { palette.text_muted }),
@@ -581,14 +587,14 @@ pub fn render_editor_panel(
                                 ui.vertical_centered(|ui| {
                                     ui.add_space((list_height * 0.36).max(20.0));
                                     ui.label(
-                                        RichText::new("Chưa có file nào được tạo.")
+                                        RichText::new(t.empty_outputs)
                                             .size(13.5)
                                             .color(palette.text_muted),
                                     );
                                     ui.add_space(10.0);
                                     if ui
                                         .add(
-                                            egui::Button::new("Mở thư mục")
+                                            egui::Button::new(t.btn_open_folder)
                                                 .min_size(egui::vec2(130.0, 32.0)),
                                         )
                                         .clicked()
@@ -627,9 +633,9 @@ pub fn render_editor_panel(
                                                     ui.vertical(|ui| {
                                                         ui.horizontal(|ui| {
                                                             let (tag_txt, tag_col) = if entry.is_srt {
-                                                                ("SRT", palette.accent)
+                                                                (t.tab_srt, palette.accent)
                                                             } else {
-                                                                ("Văn bản", palette.text_muted)
+                                                                (t.tag_text, palette.text_muted)
                                                             };
                                                             ui.label(
                                                                 RichText::new(tag_txt)
@@ -668,9 +674,8 @@ pub fn render_editor_panel(
                                                             if ui
                                                                 .add(
                                                                     egui::Button::new(
-                                                                        RichText::new("Xóa").color(
-                                                                            palette.status_err,
-                                                                        ),
+                                                                        RichText::new(t.btn_delete)
+                                                                            .color(palette.status_err),
                                                                     )
                                                                     .small(),
                                                                 )
@@ -683,10 +688,8 @@ pub fn render_editor_panel(
                                                             }
 
                                                             if ui
-                                                                .small_button("Thư mục")
-                                                                .on_hover_text(
-                                                                    "Mở vị trí file trong Explorer",
-                                                                )
+                                                                .small_button(t.btn_folder)
+                                                                .on_hover_text(t.tip_reveal_explorer)
                                                                 .clicked()
                                                             {
                                                                 action =
@@ -703,9 +706,9 @@ pub fn render_editor_panel(
                                                                 MediaIcon::Play
                                                             };
                                                             let play_tip = if is_playing_this {
-                                                                "Tạm dừng"
+                                                                t.tip_pause
                                                             } else {
-                                                                "Phát"
+                                                                t.tip_play
                                                             };
                                                             if palette
                                                                 .icon_button(

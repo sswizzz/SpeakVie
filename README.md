@@ -1,48 +1,51 @@
+**English** | [Tiếng Việt](README.vi.md)
+
 # SpeakVie
 
-Ứng dụng desktop chuyển văn bản thành giọng nói (**Text-to-Speech**) và nhân bản giọng nói (**Voice Cloning**) tiếng Việt chạy **100% offline** trên Windows.
+A **100% offline** Windows desktop application for Vietnamese **Text-to-Speech (TTS)** and **Voice Cloning**.
 
-SpeakVie kết hợp giao diện native viết bằng **Rust** (`eframe 0.31` / `egui 0.31`) với tiến trình AI nền viết bằng **Python** (`VieNeu-TTS v3 Turbo`), giao tiếp qua giao thức **JSON-Lines stdin/stdout IPC** và tự động ưu tiên **GPU NVIDIA CUDA (PyTorch)** hoặc dự phòng **CPU ONNX** khi máy không có GPU.
-
----
-
-## Tính năng chính
-
-### 1. Đọc văn bản tiếng Việt offline
-- Tách đoạn và chia câu tiếng Việt thông minh (`worker/text_chunker.py`), nối các đoạn bằng crossfade mượt và chuẩn hóa mức đỉnh âm lượng `-1 dBFS` (`worker/audio_stitcher.py`).
-- Nhập trực tiếp văn bản hoặc mở file `.txt` (UTF-8).
-- Điều chỉnh **Tốc độ** (`0.50x – 2.00x`), **Cao độ** (`-6.0` đến `+6.0` bán cung), **Nghỉ câu** (`100 – 800 ms`) và **Nghỉ đoạn** (`200 – 1200 ms`).
-
-### 2. Đọc khớp timeline phụ đề `.srt`
-- Nạp file phụ đề `.srt`, tự động loại bỏ thẻ HTML/ASS (`<i>`, `{\an8}`) và phân tích mốc thời gian từng câu (`src/srt.rs`).
-- Căn chỉnh từng câu nói khớp với khung giờ trong `.srt` qua `FFmpeg` (`rubberband` hoặc `atempo` dự phòng), hỗ trợ chỉnh giới hạn **Nén tối đa** (`1.20x – 1.80x`) khi câu dài hơn khung giờ.
-- Hiển thị trạng thái khớp từng dòng (`Khớp`, tốc độ đã nén `1.xx`, hoặc `Tràn`), bấm trực tiếp vào mốc thời gian trên từng câu để tua và nghe kiểm tra ngay tại vị trí đó.
-
-### 3. Thư viện giọng miền Bắc & Nhân bản giọng nói (Voice Cloning)
-- **Tab `Có sẵn`:**
-  - Gồm **16 giọng miền Bắc** (`Ngọc Huyền - Vbee` cùng 15 giọng miền Bắc của VieNeu-TTS).
-  - Danh sách và các mẫu nghe thử đã cache hiển thị tức thì lúc mở ứng dụng trong khi mô hình AI nạp ngầm vào GPU/CPU.
-  - Hỗ trợ tìm kiếm và lọc nhanh theo nhóm: `Tất cả`, `Thuyết minh`, `Kể chuyện`, `Tin tức`, `Tự nhiên`, `Nữ`, `Nam`.
-  - Mục **Mẫu Review (5)** thu gọn ở cuối tab `Có sẵn` cho phép tải thêm 5 mẫu giọng đọc/review về dùng offline khi cần.
-- **Tab `Của tôi`:**
-  - Tạo giọng mới từ file **video hoặc audio** (`.mp4`, `.mov`, `.mkv`, `.webm`, `.avi`, `.wav`, `.mp3`, `.m4a`, `.ogg`, `.flac`) hoặc **ghi âm trực tiếp** qua micro (`cpal`).
-  - Hỗ trợ cắt chọn khoảng thời gian mẫu (`Từ ...s` đến `...s`), nghe thử trước khi lưu, phân loại thẻ phong cách, **nhập hàng loạt cả thư mục** và **Nhập / Xuất gói giọng `.json`** để tái sử dụng hoặc chia sẻ.
-
-### 4. Trình phát sóng âm & Tab `File đã tạo`
-- Thanh phát âm thanh với nút icon vector **Play / Pause / Stop**, sóng âm tương tác (bấm hoặc kéo để tua), chỉnh âm lượng, và xuất file **WAV** hoặc **MP3**.
-- **Tab `File đã tạo`:** Tự động liệt kê các bản audio đã tổng hợp trong `data/outputs/` kèm phân loại (`Văn bản` / `SRT`), thời lượng, dung lượng và thời gian tạo; hỗ trợ phát lại trực tiếp, mở thư mục chứa file hoặc chọn đúng file trong Windows Explorer (`/select`), xóa từng file hoặc dọn toàn bộ (có xác nhận 2 bước).
-
-### 5. Cửa sổ Cài đặt giao diện & hệ thống
-- Tùy chỉnh trực tiếp và lưu tự động vào `data/settings.json`:
-  - **Chủ đề:** `Graphite`, `Obsidian`, `Warm Dark`, `Sáng`
-  - **Màu nhấn:** `Đơn sắc`, `Xanh dương`, `Xanh lá`, `Vàng`, `Đỏ`
-  - **Cỡ chữ soạn thảo**, **Mật độ** (`Gọn`, `Vừa`, `Thoáng`), **Bo góc** (`0 – 12 px`)
-  - **Cột giọng:** Đổi bên `Trái` / `Phải` và kéo/chỉnh độ rộng (`300 – 480 px`)
-  - **Hệ thống:** Chuyển thiết bị AI (`Tự động`, `GPU`, `CPU`) và mức nén SRT tối đa.
+SpeakVie pairs a native **Rust** UI (`eframe 0.31` / `egui 0.31`) with a background **Python** AI sidecar (`VieNeu-TTS v3 Turbo`) over **JSON-Lines stdin/stdout IPC**, automatically prioritizing **NVIDIA CUDA GPU (PyTorch)** when installed or running on lightweight **CPU ONNX** out of the box.
 
 ---
 
-## Kiến trúc & Cấu trúc dự án
+## Key Features
+
+### 1. Offline Vietnamese Text-to-Speech
+- Smart Vietnamese paragraph and sentence chunking (`worker/text_chunker.py`), smooth crossfading, and `-1 dBFS` peak loudness normalization (`worker/audio_stitcher.py`).
+- Type or paste text directly, or import `.txt` (UTF-8) files.
+- Fine-tune **Speed** (`0.50x – 2.00x`), **Pitch** (`-6.0` to `+6.0` semitones), **Sentence pause** (`100 – 800 ms`), and **Paragraph pause** (`200 – 1200 ms`).
+
+### 2. `.srt` Subtitle Timeline Sync
+- Load `.srt` subtitle files with automatic HTML/ASS tag stripping (`<i>`, `{\an8}`) and timestamp parsing (`src/srt.rs`).
+- Fit each spoken cue to its `.srt` time slot via `FFmpeg` (`rubberband` with `atempo` fallback), with configurable **Max SRT speed** (`1.20x – 1.80x`) when a cue runs longer than its slot.
+- Inspect per-cue fit status (`Fit`, applied compression `1.xx`, or `Overflow`), and click any cue timestamp to seek and audition directly at that position.
+
+### 3. Northern Vietnamese Voice Library & Voice Cloning
+- **Presets Tab:**
+  - Includes **16 Northern Vietnamese voices** (`Ngọc Huyền - Vbee` plus 15 VieNeu-TTS Northern voices).
+  - Voice list and cached previews appear immediately on startup while the AI model loads in the background.
+  - Instant search and filter pills (`All`, `Narration`, `Storytelling`, `News`, `Natural`, `Female`, `Male`).
+  - A collapsible **Review Samples (5)** section at the bottom lets you download 5 extra reviewer/narration voice samples for offline use.
+- **My Voices Tab:**
+  - Clone a new voice from **video or audio** files (`.mp4`, `.mov`, `.mkv`, `.webm`, `.avi`, `.wav`, `.mp3`, `.m4a`, `.ogg`, `.flac`) or **record directly** from a microphone (`cpal`).
+  - Trim reference segments (`From` / `To`), preview before saving, assign style tags, **batch import an entire folder**, and **Import / Export `.json` voice packs** for backup or sharing.
+
+### 4. Interactive Waveform Player & Generated Files Tab
+- Audio player bar with vector **Play / Pause / Stop** controls, interactive seekable waveform, volume slider, and **WAV** / **MP3** export.
+- **Generated Files Tab:** Lists synthesized outputs in `data/outputs/` with source tags (`Text` / `SRT`), duration, file size, and timestamps; supports direct playback, revealing the file in Windows Explorer (`/select`), deleting single items, or two-step clearing of all outputs.
+
+### 5. Bilingual UI & Appearance / System Settings
+- Live-editable settings persisted automatically to `data/settings.json`:
+  - **Language:** Bilingual **Tiếng Việt / English** switcher (live UI & window title switching)
+  - **Theme:** `Graphite`, `Obsidian`, `Warm Dark`, `Light`
+  - **Accent:** `Mono`, `Blue`, `Emerald`, `Amber`, `Rose`
+  - **Editor font size**, **Density** (`Compact`, `Standard`, `Comfortable`), **Corner radius** (`0 – 12 px`)
+  - **Voice panel:** Switch between `Left` / `Right` side and adjust panel width (`300 – 480 px`)
+  - **System:** Switch AI device (`Auto`, `GPU`, `CPU`), install optional NVIDIA CUDA GPU acceleration, and configure max SRT speed compression.
+
+---
+
+## Architecture & Project Structure
 
 ```text
 Rust Desktop UI (eframe / egui)
@@ -55,73 +58,74 @@ Rust Desktop UI (eframe / egui)
                                           └── Offline Voice Hub (enroll & JSON packs)
 ```
 
-Cấu trúc thư mục chính:
+Repository layout:
 
 ```text
 .
-├── Cargo.toml                  # Cấu hình & dependencies phía Rust
-├── pyproject.toml              # Cấu hình môi trường Python & pytest
-├── run_app.bat                 # Launcher mở nhanh bin\speak-vie.exe
-├── bin/                        # Chứa file thực thi release (gitignored)
+├── Cargo.toml                  # Rust crate manifest & dependencies
+├── pyproject.toml              # Python environment & pytest configuration
+├── run_app.bat                 # Quick launcher for bin\speak-vie.exe
+├── bin/                        # Release executable output (gitignored)
 ├── src/
-│   ├── main.rs                 # Entry point ứng dụng eframe
-│   ├── app.rs                  # Vòng lặp UI, điều phối IPC & trạng thái ứng dụng
-│   ├── srt.rs                  # Bộ phân tích & định dạng file phụ đề .srt
+│   ├── main.rs                 # eframe application entry point
+│   ├── app.rs                  # UI loop, IPC orchestration & app state
+│   ├── srt.rs                  # .srt subtitle parser & formatter
 │   ├── audio/
-│   │   ├── ffmpeg.rs           # Chỉnh tốc độ/cao độ, tách audio mẫu, xuất WAV/MP3
-│   │   ├── player.rs           # Phát audio (rodio) & tính sóng âm (hound)
-│   │   └── recorder.rs         # Thu âm từ micro (cpal)
+│   │   ├── ffmpeg.rs           # Speed/pitch processing, sample extraction, WAV/MP3 export
+│   │   ├── player.rs           # Audio playback (rodio) & waveform peaks (hound)
+│   │   └── recorder.rs         # Microphone recording (cpal)
 │   ├── sidecar/
-│   │   ├── client.rs           # Quản lý tiến trình con Python .venv & luồng đọc sự kiện
-│   │   └── protocol.rs         # Định nghĩa SidecarCommand / SidecarEvent (serde)
+│   │   ├── client.rs           # Python .venv subprocess manager & event reader
+│   │   └── protocol.rs         # SidecarCommand / SidecarEvent serde schema
 │   ├── storage/
-│   │   └── voices.rs           # Lưu trữ settings, profiles, cache giọng & danh sách outputs
+│   │   └── voices.rs           # Settings, voice profiles, preset cache & outputs listing
 │   └── ui/
-│       ├── theme.rs            # Bảng màu, font tiếng Việt & nút icon vector Play/Pause/Stop
-│       ├── editor_panel.rs     # Tab Văn bản, SRT & File đã tạo
-│       ├── voice_panel.rs      # Tab Có sẵn & Của tôi
-│       ├── player_bar.rs       # Thanh phát sóng âm & nút xuất WAV/MP3
-│       └── settings_window.rs  # Cửa sổ cài đặt giao diện & thiết bị AI
+│       ├── i18n.rs             # Bilingual Tiếng Việt / English UI strings
+│       ├── theme.rs            # Theme palettes, Vietnamese fonts & vector media icons
+│       ├── editor_panel.rs     # Text, SRT & Generated Files tabs
+│       ├── voice_panel.rs      # Presets & My Voices tabs
+│       ├── player_bar.rs       # Waveform player bar & WAV/MP3 export buttons
+│       └── settings_window.rs  # Appearance & AI device settings window
 ├── worker/
-│   ├── server.py               # Sidecar server nhận lệnh JSON-Lines từ Rust
-│   ├── tts_engine.py           # Adapter VieNeu-TTS (CUDA / CPU ONNX fallback, lọc giọng Bắc)
-│   ├── text_chunker.py         # Chia câu & đoạn văn bản tiếng Việt
-│   ├── audio_stitcher.py       # Crossfade & chuẩn hóa âm lượng
-│   ├── srt_timeline.py         # Căn tốc độ từng cue SRT & ghép master track
-│   ├── voice_hub.py            # Tách mẫu FFmpeg, mẫu Edge Review & đóng gói JSON
-│   └── env_check.py            # Tự cấu hình eSpeak NG & biến môi trường offline cache
-├── tests/                      # Bộ unit test Python (pytest)
+│   ├── server.py               # JSON-Lines stdin/stdout AI sidecar server
+│   ├── tts_engine.py           # VieNeu-TTS adapter (CUDA / CPU ONNX fallback, Northern filter)
+│   ├── text_chunker.py         # Vietnamese sentence & paragraph splitter
+│   ├── audio_stitcher.py       # Crossfade & loudness normalization
+│   ├── srt_timeline.py         # Per-cue SRT time fitting & master track assembly
+│   ├── voice_hub.py            # FFmpeg sample prep, Edge Review templates & JSON packs
+│   └── env_check.py            # eSpeak NG & offline cache environment setup
+├── tests/                      # Python unit test suite (pytest)
 └── data/
-    ├── settings.json           # Cài đặt người dùng & giao diện
-    ├── preset_voices_cache.json# Cache danh sách giọng Có sẵn để mở app tức thì
-    ├── voices/                 # Vector giọng offline (custom_voices_v3.json, profiles.json)
-    ├── previews/               # Audio nghe thử đã cache (gitignored)
-    ├── outputs/                # File âm thanh tạo thử chưa xuất (gitignored)
-    └── worker.log              # Log tiến trình Python sidecar (gitignored)
+    ├── settings.json           # User & UI settings
+    ├── preset_voices_cache.json# Cached preset list for instant startup
+    ├── voices/                 # Offline voice embeddings (custom_voices_v3.json, profiles.json)
+    ├── previews/               # Cached voice preview WAVs (gitignored)
+    ├── outputs/                # Synthesized audio outputs (gitignored)
+    └── worker.log              # Python sidecar log (gitignored)
 ```
 
 ---
 
-## Yêu cầu hệ thống
+## System Requirements
 
-- **Hệ điều hành:** Windows 10 / 11 (64-bit)
-- **Với bản cài đặt sẵn (`Setup.exe`):** Không cần cài đặt thêm Python hay FFmpeg — toàn bộ runtime ONNX, FFmpeg (`rubberband`) và trọng số AI **100% offline** đã được đóng gói sẵn.
-- **Phần cứng:** Mặc định chạy bản nhẹ **CPU ONNX** (không cần PyTorch, không cần GPU rời). Nếu máy có GPU NVIDIA (`>= 4 GB VRAM`), có thể bật tăng tốc GPU trực tiếp trong mục **Cài đặt → Tải hỗ trợ GPU (~8,2 GB)**.
-- **Dành cho lập trình viên tự build:** Cần Python `>= 3.12`, `rustup` + `cargo`, và `FFmpeg` trong `PATH`.
-
----
-
-## Cài đặt nhanh (Người dùng cuối)
-
-1. Tải **`SpeakVie-v1.1.0-Setup.exe`** từ mục [Releases](https://github.com/sswizzz/SpeakVie/releases).
-2. Chạy file `Setup.exe`, làm theo hướng dẫn cài đặt rồi mở **SpeakVie** — chạy ngay **100% offline** cả giọng có sẵn lẫn nhân bản giọng.
-3. *(Tùy chọn)* Nếu muốn render tốc độ cao trên GPU NVIDIA, mở **Cài đặt → Tải hỗ trợ GPU (~8,2 GB)**.
+- **OS:** Windows 10 / 11 (64-bit)
+- **Installer (`Setup.exe`):** No Python or FFmpeg setup needed — the lean ONNX runtime, FFmpeg (`rubberband`), and AI weights are bundled **100% offline**.
+- **Hardware:** Runs out of the box on lightweight **CPU ONNX** (no PyTorch or discrete GPU required). On machines with an NVIDIA GPU (`>= 4 GB VRAM`), you can optionally enable GPU acceleration in **Settings → Download GPU Support (~8.2 GB)**.
+- **Building from source:** Requires Python `>= 3.12`, `rustup` + `cargo`, and `FFmpeg` on `PATH`.
 
 ---
 
-## Hướng dẫn build từ mã nguồn (Dành cho lập trình viên)
+## Quick Install (End Users)
 
-### 1. Chuẩn bị môi trường Python (`.venv`)
+1. Download **`SpeakVie-v1.2.0-Setup.exe`** from [**Releases**](https://github.com/sswizzz/SpeakVie/releases).
+2. Run the installer, follow the setup wizard, and launch **SpeakVie** — both preset voices and voice cloning work **100% offline**.
+3. *(Optional)* For faster synthesis on an NVIDIA GPU, open **Settings → Download GPU Support (~8.2 GB)**.
+
+---
+
+## Build from Source (Developers)
+
+### 1. Set up the Python Environment (`.venv`)
 
 ```powershell
 git clone https://github.com/sswizzz/SpeakVie.git
@@ -133,14 +137,14 @@ python -m pip install --upgrade pip
 pip install -e .
 ```
 
-*(Tùy chọn)* Nếu muốn phát triển ở chế độ **GPU NVIDIA CUDA**, cài thêm `torch` & `torchaudio` CUDA trước hoặc sau khi cài:
+*(Optional)* To develop with **NVIDIA CUDA GPU** acceleration, install CUDA `torch` & `torchaudio`:
 
 ```powershell
 pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu128
 pip install transformers safetensors
 ```
 
-### 2. Build ứng dụng Rust & đóng gói bộ cài đặt
+### 2. Build the Rust App & Package the Installer
 
 ```powershell
 cargo build --release
@@ -148,9 +152,9 @@ New-Item -ItemType Directory -Force -Path bin | Out-Null
 Copy-Item -Force target\release\speak-vie.exe bin\speak-vie.exe
 ```
 
-Sau khi copy xong, khởi chạy ứng dụng bằng [run_app.bat](run_app.bat) hoặc đóng gói `Setup.exe` qua `scripts\build_setup_exe.ps1` (yêu cầu Inno Setup 6).
+Launch the app via [run_app.bat](run_app.bat) or build the installer using `scripts\build_setup_exe.ps1` (requires Inno Setup 6).
 
-> **Mẹo trên Windows dùng MinGW GNU (`x86_64-pc-windows-gnu`):** Nếu đường dẫn thư mục chứa ký tự Unicode có dấu (ví dụ `Tài liệu` / OneDrive), trình liên kết `ld.exe` có thể báo lỗi ghi file thực thi. Hãy trỏ `CARGO_TARGET_DIR` sang một thư mục ASCII trước khi build:
+> **Tip for Windows MinGW GNU (`x86_64-pc-windows-gnu`):** If your repo path contains accented Unicode characters (e.g., `OneDrive\Tài liệu\...`), `ld.exe` may fail to write the output binary. Point `CARGO_TARGET_DIR` to an ASCII path before building:
 >
 > ```powershell
 > $env:CARGO_TARGET_DIR = "C:\temp\speakvie-target"
@@ -160,44 +164,44 @@ Sau khi copy xong, khởi chạy ứng dụng bằng [run_app.bat](run_app.bat) 
 
 ---
 
-## Hướng dẫn sử dụng
+## Usage Guide
 
-### Đọc văn bản thường
-1. Mở app qua [run_app.bat](run_app.bat). Ở cột giọng, chọn giọng ở tab **Có sẵn** (hoặc **Của tôi**) — bạn có thể bấm nút **Play** nhỏ bên cạnh mỗi giọng để nghe thử ngay cả khi AI đang nạp ở nền.
-2. Tại tab **Văn bản**, dán nội dung hoặc bấm **Mở .txt**.
-3. Chỉnh **Tốc độ**, **Cao độ**, **Nghỉ câu**, **Nghỉ đoạn** theo nhu cầu.
-4. Chờ chấm trạng thái góc trên chuyển xanh (`• GPU` hoặc `• CPU`), rồi bấm **Tạo giọng**.
-5. Khi xong, audio tự phát ở thanh bên dưới; bạn có thể kéo tua trên sóng âm hoặc bấm **WAV** / **MP3** để lưu file về máy.
+### Plain Text Synthesis
+1. Launch the app via [run_app.bat](run_app.bat). Choose a voice from **Presets** (or **My Voices**) — you can click the small **Play** icon next to any voice to preview it even while the AI engine loads in the background.
+2. In the **Text** tab, paste your text or click **Open .txt**.
+3. Adjust **Speed**, **Pitch**, **Sentence pause**, and **Paragraph pause** as needed.
+4. Wait for the top-right status indicator to turn green (`• GPU` or `• CPU`), then click **Generate**.
+5. Once complete, audio plays automatically in the bottom player bar; scrub the waveform or click **WAV** / **MP3** to export.
 
-### Đọc khớp timeline phụ đề `.srt`
-1. Chuyển sang tab **SRT** và bấm **Mở .srt**.
-2. Kiểm tra danh sách câu và mốc thời gian; bạn có thể sửa trực tiếp lời thoại ngay trên từng dòng nếu cần.
-3. Chỉnh **Tốc độ**, **Cao độ** và mức **Nén tối đa** (`1.20x – 1.80x`).
-4. Bấm **Tạo theo SRT** — công cụ sẽ đọc từng câu, tự tăng tốc vừa đủ (trong ngưỡng `Nén tối đa`) đối với các câu dài để khớp đúng mốc thời gian của file `.srt`.
-5. Sau khi hoàn tất, bấm **WAV** hoặc **MP3** để xuất track âm thanh đồng bộ sẵn với video gốc.
+### `.srt` Subtitle Timeline Sync
+1. Switch to the **SRT** tab and click **Open .srt**.
+2. Review the cue list and timestamps; you can edit any cue's text inline if needed.
+3. Adjust **Speed**, **Pitch**, and **Max SRT speed** (`1.20x – 1.80x`).
+4. Click **Generate SRT** — SpeakVie synthesizes each cue and speeds up longer lines within your `Max SRT speed` limit to fit the subtitle slots.
+5. Export the synchronized audio track as **WAV** or **MP3**.
 
-### Thêm giọng nói riêng (Voice Cloning)
-1. Mở tab **Của tôi**.
-2. Bấm **+ File** để chọn một đoạn video/audio có giọng nói sạch (khuyến nghị đoạn đơn thoại rõ ràng dài khoảng 5–10 giây), hoặc bấm **Ghi âm** để thu trực tiếp từ micro.
-3. Nếu mẫu dài, kéo thanh trượt **Từ / Đến** để cắt đoạn sạch nhất và bấm **Play** kiểm tra.
-4. Nhập **Tên**, chọn **Loại**, rồi bấm **Lưu giọng**. AI sẽ trích xuất embedding offline để lần sau sử dụng không cần nạp lại file gốc.
-5. Nếu muốn xuất/nhập giọng giữa các máy, dùng nút **Xuất** / **Nhập** (`.json`).
+### Custom Voice Cloning
+1. Open the **My Voices** tab.
+2. Click **+ File** to pick a clean speech video/audio clip (5–10 seconds of clear single-speaker audio recommended), or click **Record** to capture from your microphone.
+3. Use the **From / To** sliders to trim the cleanest segment and click **Play** to check it.
+4. Enter a **Name**, pick a **Style**, and click **Save voice** to enroll the offline embedding.
+5. Use **Export** / **Import** (`.json`) to share or back up cloned voices across machines.
 
-### Quản lý các file đã tạo
-- Mở tab **File đã tạo** để xem toàn bộ bản audio đã tạo trong `data/outputs/`.
-- Bấm icon **Play / Pause** để nghe lại, bấm **Thư mục** để mở Windows Explorer trỏ đúng file, bấm **Xóa** hoặc **Xóa tất cả** để giải phóng dung lượng ổ đĩa.
+### Managing Generated Files
+- Open the **Generated Files** tab to inspect all synthesized tracks in `data/outputs/`.
+- Click **Play / Pause** to audition, **Folder** to highlight the file in Windows Explorer, or **Delete** / **Clear all** to free disk space.
 
 ---
 
-## Kiểm thử (Testing)
+## Testing
 
-Chạy bộ test phía Python:
+Run the Python test suite:
 
 ```powershell
 .\.venv\Scripts\pytest -v tests/
 ```
 
-Chạy bộ test phía Rust:
+Run the Rust test suite:
 
 ```powershell
 cargo test
@@ -205,16 +209,15 @@ cargo test
 
 ---
 
-## Lưu ý & Xử lý sự cố
+## Troubleshooting
 
-- **Khi mở app thấy `• Đang nạp AI...`:** Mô hình AI đang được tải vào VRAM/RAM ở tiến trình nền. Trong lúc chờ vài giây, bạn vẫn có thể duyệt, chọn giọng, nghe thử các mẫu đã cache hoặc dán văn bản/nạp `.srt`.
-- **File `.srt` thời lượng quá dài (3–4+ giờ):** Nên tách nhỏ file `.srt` thành từng phần khoảng **30–60 phút** -version`.để giữ mức RAM thấp, tránh treo/lag khi dựng sóng âm và dễ quản lý tiến độ.
-- **Thiếu FFmpeg hoặc eSpeak NG:** Nếu thấy cảnh báo thiếu `FFmpeg` trong app hoặc lỗi phonemizer, kiểm tra lại biến `PATH` và thử mở terminal mới chạy `ffmpeg 
-- **Kiểm tra nhật ký lỗi AI Sidecar:** Toàn bộ log chi tiết của tiến trình Python được ghi tại `data/worker.log`.
-
+- **App shows `• Loading AI...` on launch:** The AI model is loading into VRAM/RAM in the background. While waiting a few seconds, you can still browse voices, play cached previews, or prepare text / `.srt` files.
+- **Very long `.srt` files (3–4+ hours):** Split long `.srt` files into **30–60 minute** parts to keep memory usage low, avoid waveform UI lag, and manage progress easily.
+- **Missing FFmpeg or eSpeak NG:** If the app warns that `FFmpeg` is missing or phonemization fails, verify your `PATH` and run `ffmpeg -version` in a fresh terminal.
+- **Inspecting AI Sidecar Logs:** Detailed Python sidecar logs are written to `data/worker.log`.
 
 ---
 
-## Giấy phép (License)
+## License
 
-Dự án này sử dụng giấy phép [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE).
+This project is licensed under the [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE).

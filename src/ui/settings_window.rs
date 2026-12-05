@@ -1,6 +1,7 @@
 use egui::{Color32, RichText, Slider};
 
 use crate::storage::voices::UiSettings;
+use crate::ui::i18n::{AppLang, Strings};
 use crate::ui::theme::ThemePalette;
 
 pub struct SettingsAction {
@@ -10,26 +11,19 @@ pub struct SettingsAction {
     pub install_gpu_requested: bool,
 }
 
-const THEMES: &[(&str, &str)] = &[
-    ("graphite", "Graphite"),
-    ("obsidian", "Obsidian"),
-    ("warm_dark", "Warm Dark"),
-    ("light", "Sáng"),
+const LANGUAGES: &[(&str, &str)] = &[("vi", "Tiếng Việt"), ("en", "English")];
+
+const THEME_IDS: &[&str] = &["graphite", "obsidian", "warm_dark", "light"];
+
+const ACCENTS: &[(&str, Color32)] = &[
+    ("mono", Color32::from_rgb(160, 165, 178)),
+    ("blue", Color32::from_rgb(59, 130, 246)),
+    ("emerald", Color32::from_rgb(16, 163, 117)),
+    ("amber", Color32::from_rgb(217, 139, 30)),
+    ("rose", Color32::from_rgb(215, 76, 98)),
 ];
 
-const ACCENTS: &[(&str, &str, Color32)] = &[
-    ("mono", "Đơn sắc", Color32::from_rgb(160, 165, 178)),
-    ("blue", "Xanh dương", Color32::from_rgb(59, 130, 246)),
-    ("emerald", "Xanh lá", Color32::from_rgb(16, 163, 117)),
-    ("amber", "Vàng", Color32::from_rgb(217, 139, 30)),
-    ("rose", "Đỏ", Color32::from_rgb(215, 76, 98)),
-];
-
-const DENSITIES: &[(&str, &str)] = &[
-    ("compact", "Gọn"),
-    ("standard", "Vừa"),
-    ("comfortable", "Thoáng"),
-];
+const DENSITY_IDS: &[&str] = &["compact", "standard", "comfortable"];
 
 #[allow(clippy::too_many_arguments)]
 pub fn render_settings_window(
@@ -44,6 +38,7 @@ pub fn render_settings_window(
     confirm_install_gpu: &mut bool,
     gpu_name: Option<&str>,
     palette: &ThemePalette,
+    t: &Strings,
 ) -> SettingsAction {
     let mut result = SettingsAction {
         ui_changed: false,
@@ -58,7 +53,8 @@ pub fn render_settings_window(
 
     let mut close_clicked = false;
 
-    egui::Window::new("Cài đặt")
+    egui::Window::new(t.settings_title)
+        .id(egui::Id::new("settings_window"))
         .open(open)
         .collapsible(false)
         .resizable(false)
@@ -68,7 +64,7 @@ pub fn render_settings_window(
             ui.spacing_mut().item_spacing = egui::vec2(8.0, 9.0);
 
             ui.label(
-                RichText::new("Giao diện")
+                RichText::new(t.sec_appearance)
                     .size(13.5)
                     .strong()
                     .color(palette.text_primary),
@@ -78,11 +74,29 @@ pub fn render_settings_window(
                 .num_columns(2)
                 .spacing([14.0, 8.0])
                 .show(ui, |ui| {
+                    // Language
+                    ui.label(RichText::new(t.lbl_language).color(palette.text_muted));
+                    let active_lang = AppLang::from_code(&ui_cfg.language).as_code();
+                    ui.horizontal(|ui| {
+                        for &(code, label) in LANGUAGES {
+                            if palette.pill_label(ui, active_lang == code, label).clicked()
+                                && active_lang != code
+                            {
+                                ui_cfg.language = code.to_string();
+                                result.ui_changed = true;
+                            }
+                        }
+                    });
+                    ui.end_row();
+
                     // Theme
-                    ui.label(RichText::new("Chủ đề").color(palette.text_muted));
+                    ui.label(RichText::new(t.lbl_theme).color(palette.text_muted));
                     ui.horizontal_wrapped(|ui| {
-                        for &(id, label) in THEMES {
-                            if palette.pill_label(ui, ui_cfg.theme == id, label).clicked() {
+                        for &id in THEME_IDS {
+                            if palette
+                                .pill_label(ui, ui_cfg.theme == id, t.theme_label(id))
+                                .clicked()
+                            {
                                 ui_cfg.theme = id.to_string();
                                 result.ui_changed = true;
                             }
@@ -91,9 +105,9 @@ pub fn render_settings_window(
                     ui.end_row();
 
                     // Accent
-                    ui.label(RichText::new("Màu nhấn").color(palette.text_muted));
+                    ui.label(RichText::new(t.lbl_accent).color(palette.text_muted));
                     ui.horizontal_wrapped(|ui| {
-                        for &(id, label, swatch) in ACCENTS {
+                        for &(id, swatch) in ACCENTS {
                             let is_sel = ui_cfg.accent == id;
                             let btn = egui::Button::new(
                                 RichText::new("  ").background_color(swatch),
@@ -108,7 +122,7 @@ pub fn render_settings_window(
                                 },
                             ))
                             .min_size(egui::vec2(26.0, 22.0));
-                            if ui.add(btn).on_hover_text(label).clicked() {
+                            if ui.add(btn).on_hover_text(t.accent_label(id)).clicked() {
                                 ui_cfg.accent = id.to_string();
                                 result.ui_changed = true;
                             }
@@ -117,7 +131,7 @@ pub fn render_settings_window(
                     ui.end_row();
 
                     // Editor font size
-                    ui.label(RichText::new("Cỡ chữ").color(palette.text_muted));
+                    ui.label(RichText::new(t.lbl_font_size).color(palette.text_muted));
                     ui.horizontal(|ui| {
                         if ui
                             .add(
@@ -138,10 +152,13 @@ pub fn render_settings_window(
                     ui.end_row();
 
                     // Density
-                    ui.label(RichText::new("Mật độ").color(palette.text_muted));
+                    ui.label(RichText::new(t.lbl_density).color(palette.text_muted));
                     ui.horizontal(|ui| {
-                        for &(id, label) in DENSITIES {
-                            if palette.pill_label(ui, ui_cfg.density == id, label).clicked() {
+                        for &id in DENSITY_IDS {
+                            if palette
+                                .pill_label(ui, ui_cfg.density == id, t.density_label(id))
+                                .clicked()
+                            {
                                 ui_cfg.density = id.to_string();
                                 result.ui_changed = true;
                             }
@@ -150,7 +167,7 @@ pub fn render_settings_window(
                     ui.end_row();
 
                     // Corner radius
-                    ui.label(RichText::new("Bo góc").color(palette.text_muted));
+                    ui.label(RichText::new(t.lbl_corner_radius).color(palette.text_muted));
                     ui.horizontal(|ui| {
                         let mut r = ui_cfg.corner_radius as f32;
                         if ui
@@ -169,17 +186,17 @@ pub fn render_settings_window(
                     ui.end_row();
 
                     // Sidebar side
-                    ui.label(RichText::new("Cột giọng").color(palette.text_muted));
+                    ui.label(RichText::new(t.lbl_voice_panel).color(palette.text_muted));
                     ui.horizontal(|ui| {
                         if palette
-                            .pill_label(ui, !ui_cfg.sidebar_left, "Bên phải")
+                            .pill_label(ui, !ui_cfg.sidebar_left, t.side_right)
                             .clicked()
                         {
                             ui_cfg.sidebar_left = false;
                             result.ui_changed = true;
                         }
                         if palette
-                            .pill_label(ui, ui_cfg.sidebar_left, "Bên trái")
+                            .pill_label(ui, ui_cfg.sidebar_left, t.side_left)
                             .clicked()
                         {
                             ui_cfg.sidebar_left = true;
@@ -189,7 +206,7 @@ pub fn render_settings_window(
                     ui.end_row();
 
                     // Sidebar width
-                    ui.label(RichText::new("Độ rộng cột").color(palette.text_muted));
+                    ui.label(RichText::new(t.lbl_panel_width).color(palette.text_muted));
                     ui.horizontal(|ui| {
                         if ui
                             .add(
@@ -213,7 +230,7 @@ pub fn render_settings_window(
             ui.separator();
 
             ui.label(
-                RichText::new("Hệ thống")
+                RichText::new(t.sec_system)
                     .size(13.5)
                     .strong()
                     .color(palette.text_primary),
@@ -223,17 +240,16 @@ pub fn render_settings_window(
                 .num_columns(2)
                 .spacing([14.0, 8.0])
                 .show(ui, |ui| {
-                    ui.label(RichText::new("Thiết bị AI").color(palette.text_muted));
+                    ui.label(RichText::new(t.lbl_ai_device).color(palette.text_muted));
                     ui.horizontal(|ui| {
-                        for &(id, label) in &[("auto", "Tự động"), ("cuda", "GPU"), ("cpu", "CPU")] {
+                        for &id in &["auto", "cuda", "cpu"] {
                             let pill_enabled =
                                 !is_busy && !gpu_installing && (id != "cuda" || has_torch_cuda);
                             ui.add_enabled_ui(pill_enabled, |ui| {
-                                let resp = palette.pill_label(ui, device_mode == id, label);
+                                let resp =
+                                    palette.pill_label(ui, device_mode == id, t.device_label(id));
                                 let resp = if id == "cuda" && !has_torch_cuda {
-                                    resp.on_disabled_hover_text(
-                                        "Chưa cài PyTorch CUDA — bấm nút Tải hỗ trợ GPU bên dưới",
-                                    )
+                                    resp.on_disabled_hover_text(t.tip_cuda_missing)
                                 } else {
                                     resp
                                 };
@@ -246,18 +262,15 @@ pub fn render_settings_window(
                     ui.end_row();
 
                     if !has_torch_cuda {
-                        ui.label(RichText::new("Tăng tốc GPU").color(palette.text_muted));
+                        ui.label(RichText::new(t.lbl_gpu_accel).color(palette.text_muted));
                         ui.vertical(|ui| {
-                            let info_txt = match gpu_name {
-                                Some(name) => format!("Đang chạy CPU ONNX • Phát hiện {name}"),
-                                None => "Đang chạy bản nhẹ CPU ONNX (không cài PyTorch)".into(),
-                            };
+                            let info_txt = t.gpu_detected_info(gpu_name);
                             ui.label(RichText::new(info_txt).size(11.5).color(palette.text_muted));
                             if can_install_gpu {
                                 ui.add_space(4.0);
                                 if gpu_installing {
                                     ui.label(
-                                        RichText::new("Đang tải & cài hỗ trợ GPU CUDA (~8,2 GB)...")
+                                        RichText::new(t.gpu_installing)
                                             .size(12.0)
                                             .color(palette.status_warn),
                                     );
@@ -267,7 +280,7 @@ pub fn render_settings_window(
                                             .add_enabled(
                                                 !is_busy,
                                                 egui::Button::new(
-                                                    RichText::new("Xác nhận tải ~8,2 GB?")
+                                                    RichText::new(t.btn_confirm_gpu_dl)
                                                         .color(palette.accent_fg)
                                                         .strong(),
                                                 )
@@ -279,18 +292,16 @@ pub fn render_settings_window(
                                             *confirm_install_gpu = false;
                                             result.install_gpu_requested = true;
                                         }
-                                        if ui.small_button("Hủy").clicked() {
+                                        if ui.small_button(t.btn_cancel).clicked() {
                                             *confirm_install_gpu = false;
                                         }
                                     });
                                 } else if ui
                                     .add_enabled(
                                         !is_busy,
-                                        egui::Button::new("Tải hỗ trợ GPU (~8,2 GB)").small(),
+                                        egui::Button::new(t.btn_download_gpu).small(),
                                     )
-                                    .on_hover_text(
-                                        "Tải PyTorch CUDA (~8,2 GB) để chạy bằng GPU NVIDIA",
-                                    )
+                                    .on_hover_text(t.tip_download_gpu)
                                     .clicked()
                                 {
                                     *confirm_install_gpu = true;
@@ -300,7 +311,7 @@ pub fn render_settings_window(
                         ui.end_row();
                     }
 
-                    ui.label(RichText::new("Nén SRT tối đa").color(palette.text_muted));
+                    ui.label(RichText::new(t.lbl_max_srt_speed).color(palette.text_muted));
                     ui.horizontal(|ui| {
                         if ui
                             .add(
@@ -325,15 +336,17 @@ pub fn render_settings_window(
             ui.separator();
 
             ui.horizontal(|ui| {
-                if ui.button("Mặc định").clicked() {
+                if ui.button(t.btn_defaults).clicked() {
                     result.reset_ui = true;
                     result.ui_changed = true;
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
                         .add(
-                            egui::Button::new(RichText::new("Đóng").color(palette.accent_fg).strong())
-                                .fill(palette.accent),
+                            egui::Button::new(
+                                RichText::new(t.btn_close).color(palette.accent_fg).strong(),
+                            )
+                            .fill(palette.accent),
                         )
                         .clicked()
                     {
